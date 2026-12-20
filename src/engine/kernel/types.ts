@@ -94,8 +94,34 @@ export const DIFFICULTY_PROFILES: Record<Difficulty, DifficultyProfile> = {
 /** A structured explanation of a mechanism that bound or fired this period. */
 export interface MechanismTrace {
   id: string;
-  domain: 'market' | 'operations' | 'supply' | 'people' | 'finance' | 'innovation' | 'project' | 'stakeholder' | 'event';
-  kind: 'constraint' | 'threshold' | 'delay' | 'feedback' | 'diminishing_returns' | 'stochastic' | 'competitor' | 'event' | 'path_dependence';
+  domain:
+    | 'market'
+    | 'operations'
+    | 'supply'
+    | 'people'
+    | 'finance'
+    | 'innovation'
+    | 'project'
+    | 'stakeholder'
+    | 'stakeholders'
+    | 'event'
+    | 'environment'
+    | 'governance'
+    | 'risk'
+    | 'delivery'
+    | 'resources';
+  kind:
+    | 'constraint'
+    | 'threshold'
+    | 'delay'
+    | 'feedback'
+    | 'diminishing_returns'
+    | 'stochastic'
+    | 'competitor'
+    | 'event'
+    | 'path_dependence'
+    | 'decision'
+    | 'efficiency';
   title: string;
   detail: string;
   magnitude?: number;

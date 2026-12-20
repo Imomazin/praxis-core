@@ -30,6 +30,7 @@ export function summarise(sample: readonly number[]) {
     p25: quantile(s, 0.25),
     p50: quantile(s, 0.5),
     p75: quantile(s, 0.75),
+    p80: quantile(s, 0.8),
     p90: quantile(s, 0.9),
     min: s[0],
     max: s[s.length - 1],
