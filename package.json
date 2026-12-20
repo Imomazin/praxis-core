@@ -14,12 +14,11 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:engine": "vitest run tests/engine",
-    "test:api": "vitest run tests/api",
+    "test:api": "bash scripts/local-postgres.sh >/dev/null && TEST_DATABASE_URL=postgres://praxis@127.0.0.1:54329/praxis_test vitest run tests/api",
     "test:watch": "vitest",
     "e2e": "node tests/e2e/run-journeys.mjs",
     "db:migrate": "node scripts/migrate.mjs",
-    "db:seed": "node scripts/seed.mjs",
-    "db:setup": "npm run db:migrate && npm run db:seed",
+    "db:setup": "node scripts/migrate.mjs",
     "db:local": "bash scripts/local-postgres.sh",
     "bench": "./scripts/run-ts.sh scripts/bench.ts"
   },
@@ -32,6 +31,7 @@
     "pg": "8.23.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
+    "server-only": "0.0.1",
     "zod": "4.6.7"
   },
   "devDependencies": {

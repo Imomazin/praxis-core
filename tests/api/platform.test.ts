@@ -1,0 +1,263 @@
+/**
+ * Platform integration tests against a real PostgreSQL database.
+ *
+ * Run with:  npm run test:api
+ * (starts a disposable local PostgreSQL 16 and points TEST_DATABASE_URL at
+ * its praxis_test database). The suite resets that database, so it refuses
+ * to run against anything that is not a local test database.
+ */
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { execFileSync } from 'node:child_process';
+import pg from 'pg';
+
+const url = process.env.TEST_DATABASE_URL;
+const safe = !!url && /@(127\.0\.0\.1|localhost):\d+\/praxis_test$/.test(url);
+
+describe.skipIf(!safe)('platform (database)', () => {
+  // Imported lazily so the engine-only test run never needs a database.
+  let auth: typeof import('@/server/auth');
+  let runs: typeof import('@/server/runs');
+  let cohorts: typeof import('@/server/cohorts');
+  let db: typeof import('@/server/db');
+
+  beforeAll(async () => {
+    process.env.DATABASE_URL = url;
+    process.env.SESSION_SECRET = 'test-only-secret-not-used-anywhere-else';
+    const c = new pg.Client({ connectionString: url });
+    await c.connect();
+    await c.query('drop schema public cascade; create schema public;');
+    await c.end();
+    execFileSync('node', ['scripts/migrate.mjs'], { env: { ...process.env, DATABASE_URL: url }, stdio: 'pipe' });
+    auth = await import('@/server/auth');
+    runs = await import('@/server/runs');
+    cohorts = await import('@/server/cohorts');
+    db = await import('@/server/db');
+  });
+
+  afterAll(async () => {
+    await db?.closePool();
+  });
+
+  const newUser = async (name: string) => {
+    const email = `${name.toLowerCase()}.${Math.random().toString(36).slice(2, 8)}@example.test`;
+    const { userId } = await auth.registerUser({ email, password: 'correct horse battery', fullName: name });
+    return { email, actor: (await auth.loadActor(userId))! };
+  };
+
+  describe('authentication', () => {
+    it('registers, signs in, resolves the session token and signs out', async () => {
+      const { email } = await newUser('Ada');
+      const userId = await auth.authenticate(email, 'correct horse battery');
+      const { token } = await auth.createAuthSession(userId, { userAgent: 'vitest' });
+      const actor = await auth.actorFromToken(token);
+      expect(actor?.email).toBe(email);
+      expect(actor?.memberships.some((m) => m.isPersonal && m.role === 'admin')).toBe(true);
+      // Only an HMAC of the token is stored.
+      const stored = await db.q<{ token_hash: string }>('select token_hash from auth_sessions where user_id = $1', [userId]);
+      expect(stored[0].token_hash).not.toBe(token);
+      await auth.destroyAuthSession(token);
+      expect(await auth.actorFromToken(token)).toBeNull();
+    });
+
+    it('rejects duplicates, weak passwords and wrong passwords, then throttles', async () => {
+      const { email } = await newUser('Bea');
+      await expect(auth.registerUser({ email, password: 'another long password', fullName: 'Bea' })).rejects.toMatchObject({ status: 409 });
+      await expect(auth.registerUser({ email: 'short@example.test', password: 'short', fullName: 'S' })).rejects.toMatchObject({ status: 400 });
+      for (let i = 0; i < 8; i++) await expect(auth.authenticate(email, 'wrong password!')).rejects.toMatchObject({ status: 401 });
+      await expect(auth.authenticate(email, 'correct horse battery')).rejects.toMatchObject({ status: 429 });
+    });
+
+    it('ignores malformed tokens', async () => {
+      expect(await auth.actorFromToken('not-a-token')).toBeNull();
+      expect(await auth.actorFromToken(undefined)).toBeNull();
+    });
+  });
+
+  describe('practice runs (PRAXIS CORE)', () => {
+    it('creates, submits idempotently, enforces period order, completes, verifies and debriefs', async () => {
+      const { actor } = await newUser('Cai');
+      const { id } = await runs.createRun(actor, { scenarioKey: 'core-kestrel', difficulty: 'intermediate', seed: 77 });
+      const r0 = await runs.getRun(actor, id);
+      expect(r0.access).toBe('owner');
+      // Hidden state is not in the participant view.
+      const v0 = r0.view as Record<string, unknown>;
+      expect(JSON.stringify(v0.competitors)).not.toContain('marketingIntensity');
+      expect(JSON.stringify(v0.economy)).not.toContain('latent');
+      const c0 = JSON.stringify(r0.config);
+      for (const hidden of ['wPrice', 'outsideUtility', 'targetShare', 'priceResponsiveness', '"reliability"']) expect(c0, hidden).not.toContain(hidden);
+
+      const decisions = r0.draft;
+      const register = [{ category: 'commercial', action: {}, rationale: 'Hold price while testing demand response in the core segment.', assumptions: ['Competitors hold price'], confidence: 0.6 }];
+      const s1 = await runs.submitPeriod(actor, id, { period: 1, decisions, register, idempotencyKey: 'k-1' });
+      expect(s1.replayed).toBe(false);
+      expect(s1.run.currentPeriod).toBe(1);
+      // Retrying the same request is a no-op that returns the current state.
+      const again = await runs.submitPeriod(actor, id, { period: 1, decisions, register, idempotencyKey: 'k-1' });
+      expect(again.replayed).toBe(true);
+      expect(again.run.currentPeriod).toBe(1);
+      // Reusing a key with a different payload is rejected.
+      await expect(runs.submitPeriod(actor, id, { period: 1, decisions, register: [], idempotencyKey: 'k-1' })).rejects.toMatchObject({ status: 409 });
+      // A stale period is rejected.
+      await expect(runs.submitPeriod(actor, id, { period: 1, decisions, register, idempotencyKey: 'k-x' })).rejects.toMatchObject({ status: 409 });
+      // Counterfactuals are closed during play.
+      await expect(runs.counterfactual(actor, id, { fromPeriod: 1, decisions })).rejects.toMatchObject({ status: 409 });
+      await expect(runs.debrief(actor, id)).rejects.toMatchObject({ status: 409 });
+
+      let cur = s1;
+      while (cur.run.status === 'active') {
+        const p = cur.run.currentPeriod + 1;
+        cur = await runs.submitPeriod(actor, id, { period: p, decisions: cur.draft, register: [], idempotencyKey: `k-${p}` });
+      }
+      expect(cur.run.status).toBe('completed');
+
+      const v = await runs.verifyRun(actor, id);
+      expect(v.ok).toBe(true);
+      expect(v.periods.length).toBe(cur.run.totalPeriods);
+
+      const d = await runs.debrief(actor, id);
+      expect((d.assessment as { weightedScore: number }).weightedScore).toBeGreaterThanOrEqual(0);
+      expect(d.register.length).toBe(1);
+      const cf = await runs.counterfactual(actor, id, { fromPeriod: 2, decisions: (d.state as { history: { decisions: unknown }[] }).history[1].decisions });
+      expect(cf.id).toBeTruthy();
+      // Snapshots are immutable.
+      await expect(db.q('update sim_snapshots set state_hash = $1 where session_id = $2', ['x', id])).rejects.toThrow(/immutable/);
+    });
+
+    it('allows exactly one of two concurrent submissions for the same period', async () => {
+      const { actor } = await newUser('Dee');
+      const { id } = await runs.createRun(actor, { scenarioKey: 'core-halden', seed: 5 });
+      const r = await runs.getRun(actor, id);
+      const results = await Promise.allSettled([
+        runs.submitPeriod(actor, id, { period: 1, decisions: r.draft, register: [], idempotencyKey: 'a' }),
+        runs.submitPeriod(actor, id, { period: 1, decisions: r.draft, register: [], idempotencyKey: 'b' }),
+      ]);
+      expect(results.filter((x) => x.status === 'fulfilled').length).toBe(1);
+      const rejected = results.find((x) => x.status === 'rejected') as PromiseRejectedResult;
+      expect(rejected.reason).toMatchObject({ status: 409 });
+    });
+
+    it('detects draft edit conflicts with optimistic concurrency', async () => {
+      const { actor } = await newUser('Eli');
+      const { id } = await runs.createRun(actor, { scenarioKey: 'core-ledgerline', seed: 9 });
+      const r = await runs.getRun(actor, id);
+      const saved = await runs.saveDraft(actor, id, { decisions: r.draft, register: [], expectedRowVersion: r.run.rowVersion });
+      expect(saved.rowVersion).toBe(r.run.rowVersion + 1);
+      await expect(runs.saveDraft(actor, id, { decisions: r.draft, register: [], expectedRowVersion: r.run.rowVersion })).rejects.toMatchObject({ status: 409 });
+    });
+  });
+
+  describe('PRAXIS PI', () => {
+    it('never exposes the hidden truth to the participant while the programme runs', async () => {
+      const { actor } = await newUser('Fen');
+      const { id } = await runs.createRun(actor, { scenarioKey: 'pi-northbridge', difficulty: 'intermediate', seed: 3 });
+      let r = await runs.getRun(actor, id);
+      for (let p = 1; p <= 3; p++) r = await runs.submitPeriod(actor, id, { period: p, decisions: r.draft, register: [], idempotencyKey: `p${p}` });
+      const text = JSON.stringify(r.view);
+      for (const hidden of ['evmTrue', 'trueStatus', 'trueFinishWeek', 'credibilityDebt', 'estimatingError', 'threatId', 'pendingSignals', 'benefitFactor', '"level"']) {
+        expect(text, hidden).not.toContain(hidden);
+      }
+      // Assumption validity is only known once tested.
+      expect(text).not.toContain('"valid":');
+      // The scenario configuration sent to participants is the public one.
+      const cfg = JSON.stringify(r.config);
+      for (const hidden of ['"valid"', 'reportingBias', 'noiseSignals', 'materialiseAt', 'evidenceIfInvalid', 'benefitFactorIfInvalid', '"threshold"']) {
+        expect(cfg, hidden).not.toContain(hidden);
+      }
+      const pv = await runs.previewRun(actor, id, r.draft);
+      expect(pv.lab).toBe('pi');
+    });
+  });
+
+  describe('institutions, cohorts and tenancy', () => {
+    it('runs a cohort end to end with isolation between institutions', async () => {
+      const fac = await newUser('Gita');
+      const part = await newUser('Hal');
+      const outsider = await newUser('Ines');
+      const otherFac = await newUser('Jon');
+
+      const inst = await cohorts.createInstitution(fac.actor, { name: 'Demonstration Institute' });
+      const facActor = inst.actor!;
+      const cohort = await cohorts.createCohort(facActor, { organisationId: inst.id, name: 'MSc Project Management — Group A' });
+      const assignment = await cohorts.createAssignment(facActor, cohort.id, { scenarioKey: 'pi-northbridge', difficulty: 'advanced', mode: 'individual', seed: 1234 });
+
+      const other = await cohorts.createInstitution(otherFac.actor, { name: 'Another Institution' });
+      const otherActor = other.actor!;
+
+      // The participant joins with the code and starts the assigned run.
+      await cohorts.joinCohort(part.actor, { joinCode: cohort.join_code.toLowerCase() });
+      const partActor = (await auth.loadActor(part.actor.userId))!;
+      const { id: runId } = await runs.createRun(partActor, { assignmentId: assignment.id });
+      const again = await runs.createRun(partActor, { assignmentId: assignment.id });
+      expect(again).toMatchObject({ id: runId, existing: true });
+      const r = await runs.getRun(partActor, runId);
+      expect(r.run.seed).toBe(1234);
+      expect(r.run.difficulty).toBe('advanced');
+
+      // Isolation: outsiders and other institutions' facilitators see nothing.
+      await expect(runs.getRun(outsider.actor, runId)).rejects.toMatchObject({ status: 404 });
+      await expect(runs.getRun(otherActor, runId)).rejects.toMatchObject({ status: 404 });
+      await expect(runs.submitPeriod(outsider.actor, runId, { period: 1, decisions: r.draft, register: [], idempotencyKey: 'z' })).rejects.toMatchObject({ status: 404 });
+      await expect(cohorts.cohortDetail(otherActor, cohort.id)).rejects.toMatchObject({ status: 404 });
+      await expect(cohorts.cohortDetail(partActor, cohort.id)).rejects.toMatchObject({ status: 404 });
+      await expect(cohorts.injectEvent(otherActor, { runId, eventId: 'cyber-alert' })).rejects.toMatchObject({ status: 404 });
+      await expect(cohorts.injectEvent(partActor, { runId, eventId: 'cyber-alert' })).rejects.toMatchObject({ status: 403 });
+      await expect(cohorts.createAssignment(otherActor, cohort.id, { scenarioKey: 'core-kestrel', difficulty: 'foundation', mode: 'individual' })).rejects.toMatchObject({ status: 404 });
+      // An assignment cannot be started by someone outside the cohort.
+      await expect(runs.createRun(outsider.actor, { assignmentId: assignment.id })).rejects.toMatchObject({ status: 404 });
+
+      // The facilitator sees the run with the instructor lens and injects an event.
+      const fr = await runs.getRun(facActor, runId);
+      expect(fr.access).toBe('facilitator');
+      expect('instructor' in fr).toBe(true);
+      await expect(cohorts.injectEvent(facActor, { runId, eventId: 'not-an-event' })).rejects.toMatchObject({ status: 400 });
+      const inj = await cohorts.injectEvent(facActor, { assignmentId: assignment.id, eventId: 'cyber-alert', note: 'Week 3 surprise' });
+      expect(inj.queued).toBe(1);
+      const s1 = await runs.submitPeriod(partActor, runId, { period: 1, decisions: r.draft, register: [], idempotencyKey: 'c1' });
+      const rec = (s1.view as { history: { events: string[] }[] }).history[0];
+      expect(rec.events).toContain('cyber-alert');
+      expect((await runs.verifyRun(partActor, runId)).ok).toBe(true);
+
+      const detail = await cohorts.cohortDetail(facActor, cohort.id);
+      expect(detail.runs.length).toBe(1);
+      expect(detail.members.some((m) => m.user_id === part.actor.userId)).toBe(true);
+      const csv = await cohorts.exportCohortCsv(facActor, cohort.id);
+      expect(csv.split('\n')[0]).toContain('participant_or_team');
+      expect(csv).toContain('Hal');
+
+      const list = await cohorts.listCohorts(partActor);
+      expect(list.participating[0].assignments[0].run_id).toBe(runId);
+
+      // Every consequential action was audited.
+      const actions = (await db.q<{ action: string }>('select action from audit_log where organisation_id = $1', [inst.id])).map((a) => a.action);
+      for (const a of ['institution.create', 'cohort.create', 'assignment.create', 'cohort.join', 'run.create', 'run.inject', 'run.submit', 'cohort.export']) expect(actions).toContain(a);
+      await expect(db.q('update audit_log set action = $1', ['tampered'])).rejects.toThrow(/append-only/);
+    });
+
+    it('runs team assignments as one shared session per team', async () => {
+      const fac = await newUser('Kim');
+      const a = await newUser('Lee');
+      const b = await newUser('Mo');
+      const inst = await cohorts.createInstitution(fac.actor, { name: 'Team Institute' });
+      const facActor = inst.actor!;
+      const cohort = await cohorts.createCohort(facActor, { organisationId: inst.id, name: 'Exec cohort' });
+      const asg = await cohorts.createAssignment(facActor, cohort.id, { scenarioKey: 'core-adebayo', difficulty: 'executive', mode: 'team' });
+      await cohorts.joinCohort(a.actor, { joinCode: cohort.join_code });
+      await cohorts.joinCohort(b.actor, { joinCode: cohort.join_code });
+      const aActor = (await auth.loadActor(a.actor.userId))!;
+      const bActor = (await auth.loadActor(b.actor.userId))!;
+      await expect(runs.createRun(aActor, { assignmentId: asg.id })).rejects.toMatchObject({ status: 409 });
+      const [team] = await cohorts.createTeams(facActor, cohort.id, { names: ['Team Lagos'] });
+      await cohorts.assignTeam(facActor, cohort.id, { userId: a.actor.userId, teamId: (team as { id: string }).id, teamRole: 'Finance' });
+      await cohorts.assignTeam(facActor, cohort.id, { userId: b.actor.userId, teamId: (team as { id: string }).id, teamRole: 'Operations' });
+      const ra = await runs.createRun(aActor, { assignmentId: asg.id });
+      const rb = await runs.createRun(bActor, { assignmentId: asg.id });
+      expect(rb.id).toBe(ra.id);
+      const viewB = await runs.getRun(bActor, ra.id);
+      expect(viewB.access).toBe('team');
+      const saved = await runs.saveDraft(aActor, ra.id, { decisions: viewB.draft, register: [], expectedRowVersion: viewB.run.rowVersion });
+      await expect(runs.saveDraft(bActor, ra.id, { decisions: viewB.draft, register: [], expectedRowVersion: viewB.run.rowVersion })).rejects.toMatchObject({ status: 409 });
+      const viewB2 = await runs.getRun(bActor, ra.id);
+      expect(viewB2.run.rowVersion).toBe(saved.rowVersion);
+    });
+  });
+});

@@ -15,6 +15,13 @@
 import { stream } from './rng';
 import type { Notice } from './types';
 
+/**
+ * Expiry used for permanent modifiers. Deliberately finite: Infinity does not
+ * survive JSON serialisation (it becomes null), which would silently drop
+ * permanent effects from persisted sessions.
+ */
+export const PERMANENT_UNTIL = 1_000_000;
+
 export type Comparator = '<' | '<=' | '>' | '>=' | '==' | '!=';
 
 export type Condition =
@@ -65,7 +72,7 @@ export interface ActiveModifier {
   target: string;
   op: EffectOp;
   value: number;
-  /** Last period (inclusive) in which the modifier applies. Infinity for permanent. */
+  /** Last period (inclusive) in which the modifier applies. PERMANENT_UNTIL for permanent (finite so state survives JSON persistence). */
   until: number;
 }
 
@@ -180,7 +187,7 @@ export function resolveEvents(
         target: e.target,
         op: e.op,
         value: e.value,
-        until: e.duration === 0 ? Number.POSITIVE_INFINITY : period + e.duration - 1,
+        until: e.duration === 0 ? PERMANENT_UNTIL : period + e.duration - 1,
       });
     }
     for (const c of def.cascade ?? []) if (!es.armed.includes(c)) es.armed.push(c);
