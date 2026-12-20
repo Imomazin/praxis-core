@@ -1,22 +1,45 @@
 {
-  "name": "praxis-core",
-  "version": "1.0.0",
+  "name": "praxis",
+  "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Praxis - leadership simulation platform (static frontend + Vercel serverless API backed by Neon PostgreSQL)",
+  "description": "PRAXIS - experiential management simulation and decision intelligence platform (Ambidexters)",
   "engines": {
-    "node": ">=18"
+    "node": ">=20"
   },
   "scripts": {
-    "build": "node ./scripts/build.js",
-    "migrate": "node ./scripts/migrate.js",
-    "seed": "node ./scripts/seed.js",
-    "db:setup": "npm run migrate && npm run seed"
+    "dev": "next dev -p 3000",
+    "build": "next build",
+    "start": "next start -p 3000",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:engine": "vitest run tests/engine",
+    "test:api": "vitest run tests/api",
+    "test:watch": "vitest",
+    "e2e": "node tests/e2e/run-journeys.mjs",
+    "db:migrate": "node scripts/migrate.mjs",
+    "db:seed": "node scripts/seed.mjs",
+    "db:setup": "npm run db:migrate && npm run db:seed",
+    "db:local": "bash scripts/local-postgres.sh",
+    "bench": "./scripts/run-ts.sh scripts/bench.ts"
   },
   "dependencies": {
-    "@neondatabase/serverless": "^0.10.4",
-    "bcryptjs": "^2.4.3",
-    "cookie": "^0.6.0",
-    "ws": "^8.18.0"
+    "@fontsource-variable/fraunces": "5.3.2",
+    "@fontsource-variable/inter-tight": "5.3.1",
+    "@fontsource/ibm-plex-mono": "5.3.2",
+    "bcryptjs": "3.0.3",
+    "next": "16.5.3",
+    "pg": "8.23.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.8",
+    "@types/pg": "8.23.1",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.2.3",
+    "typescript": "5.9.3",
+    "vitest": "5.1.2"
   }
 }
