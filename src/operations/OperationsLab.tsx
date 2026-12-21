@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { LineChart } from '@/components/charts';
 import {
   OPERATIONS_SCENARIOS, OPERATIONS_VERSION, initialOperations, defaultOperations, stepOperations,
@@ -17,6 +17,7 @@ type Comparison = ReturnType<typeof comparePolicies>;
 const DEFAULT_SEED = 20471;
 
 function Controls({ scenario, value, onChange, disabled }: { scenario: OperationsScenario; value: OperationsDecision; onChange: (d: OperationsDecision) => void; disabled?: boolean }) {
+  const id = useId();
   const fields: { key: keyof OperationsDecision; label: string; max: number; step: number; ratio?: boolean; hint: string }[] = [
     { key: 'order', label: 'Standard purchase order', max: scenario.demand * 3, step: 1, hint: 'Units ordered now, delivered after supplier lead time.' },
     { key: 'secondaryShare', label: 'Secondary supplier share', max: 1, step: .05, ratio: true, hint: 'Shorter lead time and lower modelled carbon, higher price.' },
@@ -28,11 +29,11 @@ function Controls({ scenario, value, onChange, disabled }: { scenario: Operation
   ];
   return <fieldset className={styles.controls} disabled={disabled}>
     <legend className="sr-only">Weekly decision settings</legend>
-    {fields.map(f => <label key={f.key} className={styles.control}>
-      <span className={styles.controlLabel}>{f.label}<output>{f.ratio ? percent(value[f.key]) : integer(value[f.key]) + ' units'}</output></span>
-      <input type="range" min={0} max={f.max} step={f.step} value={value[f.key]} onChange={e => onChange({ ...value, [f.key]: Number(e.target.value) })} aria-valuetext={f.ratio ? percent(value[f.key]) : integer(value[f.key]) + ' units'} />
-      <span className="tiny muted">{f.hint}</span>
-    </label>)}
+    {fields.map(f => <div key={f.key} className={styles.control}>
+      <div className={styles.controlLabel}><label htmlFor={id + f.key}>{f.label}</label><output htmlFor={id + f.key}>{f.ratio ? percent(value[f.key]) : integer(value[f.key]) + ' units'}</output></div>
+      <input id={id + f.key} type="range" min={0} max={f.max} step={f.step} value={value[f.key]} onChange={e => onChange({ ...value, [f.key]: Number(e.target.value) })} aria-describedby={id + f.key + '-hint'} aria-valuetext={f.ratio ? percent(value[f.key]) : integer(value[f.key]) + ' units'} />
+      <span id={id + f.key + '-hint'} className="tiny muted">{f.hint}</span>
+    </div>)}
   </fieldset>;
 }
 function Metric({ title, value, detail }: { title: string; value: string; detail: string }) {
@@ -153,9 +154,9 @@ export function OperationsLab({ initialScenarioId }: { initialScenarioId?: strin
     </div>
     {state.week > 0 && <section className="panel stack-lg">
       <div className="row-between"><h2>Operating history</h2><button className="btn btn-sm" type="button" onClick={exportRun}>Export run JSON</button></div>
-      <div className="grid-2">
-        <LineChart title="Demand and immediate fulfilment" xLabels={state.history.map(w => 'W'+w.week)} series={[{id:'demand',label:'Demand',values:state.history.map(w=>w.demand),slot:1},{id:'service',label:'Immediately filled',values:state.history.map(w=>w.immediate),slot:3}]} format={integer} yMin={0} />
-        <LineChart title="Inventory and backlog" xLabels={state.history.map(w => 'W'+w.week)} series={[{id:'raw',label:'Components',values:state.history.map(w=>w.raw),slot:1},{id:'stock',label:'Finished stock',values:state.history.map(w=>w.stock),slot:3},{id:'backlog',label:'Backlog',values:state.history.map(w=>w.backlog),slot:2}]} format={integer} yMin={0} />
+      <div className="grid-2" style={{ gap: 24 }}>
+        <div className="stack"><h3>Demand and immediate fulfilment</h3><LineChart title="Demand and immediate fulfilment" xLabels={state.history.map(w => 'W'+w.week)} series={[{id:'demand',label:'Demand',values:state.history.map(w=>w.demand),slot:1},{id:'service',label:'Immediately filled',values:state.history.map(w=>w.immediate),slot:3}]} format={integer} yMin={0} /></div>
+        <div className="stack"><h3>Inventory and backlog</h3><LineChart title="Inventory and backlog" xLabels={state.history.map(w => 'W'+w.week)} series={[{id:'raw',label:'Components',values:state.history.map(w=>w.raw),slot:1},{id:'stock',label:'Finished stock',values:state.history.map(w=>w.stock),slot:3},{id:'backlog',label:'Backlog',values:state.history.map(w=>w.backlog),slot:2}]} format={integer} yMin={0} /></div>
       </div>
       <details><summary>Weekly results and decisions</summary><div className="table-wrap"><table className="data"><caption className="sr-only">Weekly operating records</caption><thead><tr><th>Week</th><th>Order</th><th>Secondary</th><th>Express</th><th>Production target</th><th>Demand</th><th>Immediate</th><th>Stock</th><th>Backlog</th><th>Outlay</th></tr></thead><tbody>{state.history.map(w => <tr key={w.week}><th scope="row">{w.week}</th><td>{w.decision.order}</td><td>{percent(w.decision.secondaryShare)}</td><td>{w.decision.express}</td><td>{w.decision.production}</td><td>{w.demand}</td><td>{w.immediate}</td><td>{w.stock}</td><td>{w.backlog}</td><td>{money(w.totalCost)}</td></tr>)}</tbody></table></div></details>
     </section>}
