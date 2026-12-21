@@ -26,5 +26,6 @@
 | Research mode and export with consent | Not built | `research_consents` table only |
 | Password reset, account deletion, email | Not built | |
 | SSO, LTI, billing, analytics, AI | Not started | Integration register |
-| STRATEGY, OPERATIONS, LEADERSHIP, STUDIO labs | Not started | Shown as "in development", with no actions |
+| OPERATIONS laboratory | Partial (formative practice) | Three playable contexts; independent engine, deterministic replay, 64-world paired policy comparison, export and UI; `tests/engine/operations.test.ts`. Institutional integration not built. |
+| STRATEGY, LEADERSHIP, STUDIO labs | Not started | Shown as "in development", with no actions |
 | SIT / SII / SIA constructs | Not started | Awaiting authorised specifications from Dr Imo J. Enang |
