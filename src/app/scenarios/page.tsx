@@ -1,3 +1,5 @@
+import Link from 'next/link';
+import { OPERATIONS_SCENARIOS } from '@/engine/operations/model';
 import type { Metadata } from 'next';
 import { CATALOGUE } from '@/engine/registry';
 import { currentActor } from '@/server/actor';
@@ -21,6 +23,10 @@ export default async function Scenarios() {
           <ScenarioList entries={CATALOGUE.filter((e) => e.lab === lab)} signedIn={signedIn} />
         </section>
       ))}
+      <section className="section-tight stack-lg">
+        <h2>PRAXIS OPERATIONS · formative practice</h2>
+        <div className="grid-2">{OPERATIONS_SCENARIOS.map(s => <article className="panel stack" key={s.id}><h3>{s.name}</h3><p className="small ink2">{s.context} · {s.weeks} weeks</p><p>{s.description}</p><Link href={`/labs/operations?scenario=${s.id}#operations-workspace`}>Open the Operations laboratory</Link></article>)}</div>
+      </section>
     </div>
   );
 }
