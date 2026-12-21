@@ -26,6 +26,8 @@ try {
       await page.getByRole('heading',{name:'Week '+w+' operational report'}).waitFor();
     }
     assert.equal(await page.getByRole('button',{name:'Run completed'}).isDisabled(), true);
+    await page.getByRole('slider',{name:/Secondary supplier share/}).focus();
+    await page.keyboard.press('Home');
     await page.getByRole('button',{name:'Replay alternative decision'}).click();
     await page.getByRole('heading',{name:'Alternative at week 1'}).waitFor();
     await page.getByRole('button',{name:'Compare policies in 64 worlds'}).click();
@@ -40,9 +42,11 @@ try {
     await page.addScriptTag({content:axe});
     const violations = await page.evaluate(async () => (await window.axe.run({runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa']}})).violations.map(v=>({id:v.id,impact:v.impact,targets:v.nodes.map(n=>n.target),detail:v.nodes.map(n=>n.failureSummary)})));
     checks.push({scenario,weeks,violations});
+    await page.evaluate(() => window.scrollTo(0,0));
     if(out && scenario==='riverbend') await page.screenshot({path:path.join(out,'operations-desktop.png'),fullPage:true});
     await page.setViewportSize({width:390,height:844});
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),true,'Mobile page must not overflow horizontally');
+    await page.evaluate(() => window.scrollTo(0,0));
     if(out && scenario==='riverbend') await page.screenshot({path:path.join(out,'operations-mobile.png'),fullPage:true});
     await page.close();
   }
