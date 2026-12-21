@@ -1,0 +1,22 @@
+# Redevelopment backlog (ordered)
+
+The status vocabulary follows mandate Part V3. Items are executed in this order unless a dependency forces otherwise.
+
+| # | Item | Phase | Current state | Next action |
+| --- | --- | --- | --- | --- |
+| 1 | Public access to praxis.ambidexters.com | 0 | Blocked by a founder action: Vercel Deployment Protection redirects to SSO | Founder disables Vercel Authentication on the dedicated Praxis project (not lumina-simulation-core) |
+| 2 | Staging database for the Praxis deployment | 0 | Neon preview branch `br-royal-sun-awu5exg9` migrated to 0003; no data | Founder sets `DATABASE_URL` and `SESSION_SECRET` for the Preview environment of the Praxis Vercel project only |
+| 3 | Production migration | 0 | Not started (needs approval, backup, rollback) | Approval request with plan, after staging is verified |
+| 4 | Capstone vertical slice (Kestrel) | 2 | Browser verified locally | Deploy to staging and verify |
+| 5 | Command identity across CORE, PI, Operations, teaching and scenario pages | 1 | Designed; partly implemented | Migrate page bodies; screenshot at 390, 768, 1024, 1440 and 1920 |
+| 6 | Operations into the institutional registry | 4 | Not started | Add `operations` to `LAB_ENGINES` and migration 0004 |
+| 7 | Capstone previews and counterfactuals (server-side, hidden-state safe) | 2 | Not started | Paired worlds on the server; return distributions only |
+| 8 | Shared market clearing for capstone teams | 3 | Not started | Multi-enterprise CORE step; round locking; deterministic ordering |
+| 9 | Executive roles with server-enforced decision rights | 3 | Not started | Role-to-section map enforced in `saveDraft` and `commitDecision` |
+| 10 | Assessment and moderation workflow | 3 | Suggested scores only | Data model for marks, second marking, moderation and release |
+| 11 | Instructor-editable campaign weeks and resources | 3 | Not started | Versioned campaign config in the DB |
+| 12 | Password reset, email verification, account deletion | 0/3 | Not started | Needs an approved email provider |
+| 13 | Content-Security-Policy; rate limits on remaining endpoints | 0 | Open (S-10) | Nonce-based CSP |
+| 14 | Strategy, Leadership, Finance, Marketing and other labs | 4 | Not started | After items 8–10 |
+| 15 | Studio, LTI 1.3, AI advisory, research mode | 5–6 | Not started | Needs credentials and authorised environments |
+| 16 | Dr Enang's constructs (Strategic D.N.A., SIT, SII, SIA, Authentic Intelligence) | — | Waiting for authorised specifications | Founder supplies the specifications; nothing has been invented |

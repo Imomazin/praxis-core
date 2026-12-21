@@ -1,18 +1,24 @@
+import { FULL_CATALOGUE } from '@/server/catalogue';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { pageActor, load } from '@/server/pages';
 import { cohortDetail } from '@/server/cohorts';
-import { CATALOGUE } from '@/engine/registry';
+import { LAB_LABEL, type LabKey } from '@/engine/registry';
 import { CreateAssignment, CreateTeams, AssignTeam, InjectEvent } from '@/components/TeachActions';
 import { DIFFICULTY_LABEL, dateTime, money, pct } from '@/lib/format';
 
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = { title: 'Cohort' };
 
-type Monitor = { cash?: number; netIncome?: number | null; marketShare?: number | null; alerts?: number; reportedStatus?: string | null; trueStatus?: string | null; spi?: number | null; credibilityDebt?: number };
+type Monitor = { boardConfidence?: number; activeProjects?: number; cash?: number; netIncome?: number | null; marketShare?: number | null; alerts?: number; reportedStatus?: string | null; trueStatus?: string | null; spi?: number | null; credibilityDebt?: number };
 const RAG: Record<string, string> = { green: '✓ Green', amber: '! Amber', red: '✕ Red' };
 
 function monitorCells(lab: string, m: Monitor) {
+  if (lab === 'capstone') {
+    return m.netIncome === null || m.netIncome === undefined
+      ? 'Not started'
+      : `Cash ${money(m.cash ?? 0)} · net income ${money(m.netIncome)} · board confidence ${Math.round((m.boardConfidence ?? 0) * 100)} · ${m.activeProjects ?? 0} live initiative(s)${m.alerts ? ` · ✕ ${m.alerts} critical alert${m.alerts === 1 ? '' : 's'}` : ''}`;
+  }
   if (lab === 'core') {
     return m.netIncome === null || m.netIncome === undefined
       ? 'Not started'
@@ -29,7 +35,7 @@ export default async function CohortPage({ params }: { params: Promise<{ id: str
   const actor = await pageActor(next);
   const d = await load(next, () => cohortDetail(actor, id));
   const participants = d.members.filter((m) => m.role === 'participant');
-  const scenarios = CATALOGUE.map((e) => ({ id: e.meta.id, title: e.meta.title, lab: e.lab, defaultDifficulty: e.meta.defaultDifficulty }));
+  const scenarios = FULL_CATALOGUE.map((e) => ({ id: e.meta.id, title: e.meta.title, lab: e.lab, defaultDifficulty: e.meta.defaultDifficulty }));
   return (
     <div className="wrap" style={{ paddingTop: 40, paddingBottom: 80 }}>
       <p className="small">
@@ -112,7 +118,7 @@ export default async function CohortPage({ params }: { params: Promise<{ id: str
                   <div className="row-between">
                     <b>{a.title}</b>
                     <span className="tiny muted">
-                      {a.lab === 'core' ? 'CORE' : 'PI'} · {DIFFICULTY_LABEL[a.difficulty]} · {a.mode} · seed <span className="mono">{a.seed}</span> · {a.status}
+                      {LAB_LABEL[a.lab as LabKey]} · {DIFFICULTY_LABEL[a.difficulty]} · {a.mode} · seed <span className="mono">{a.seed}</span> · {a.status}
                     </span>
                   </div>
                   <div className="small">

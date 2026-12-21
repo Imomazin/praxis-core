@@ -3,7 +3,7 @@ import { ThemeToggle } from './ThemeToggle';
 
 export function SiteFooter() {
   return (
-    <footer className="site-footer">
+    <footer className="site-footer cmd">
       <div className="wrap">
         <div className="cols">
           <div className="stack">
@@ -19,6 +19,9 @@ export function SiteFooter() {
           <div>
             <h4>Laboratories</h4>
             <ul>
+              <li>
+                <Link href="/scenarios/capstone-kestrel">PRAXIS CAPSTONE</Link>
+              </li>
               <li><Link href="/labs/core">PRAXIS CORE</Link></li>
               <li><Link href="/labs/pi">PRAXIS PI</Link></li>
               <li><Link href="/labs/operations">PRAXIS OPERATIONS</Link></li>

@@ -1,4 +1,5 @@
 'use client';
+import { LAB_LABEL } from '@/engine/labs';
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { createDemo, demoAdapter, demoData, type DemoSession } from '@/workspace/adapters';
@@ -73,7 +74,7 @@ export function DemoClient({ scenarioKey, title, lab, defaultDifficulty, signedI
       <div className="wrap" style={{ paddingTop: 48, paddingBottom: 64 }}>
         <div className="stack-lg" style={{ maxWidth: 720 }}>
           <div className="stack">
-            <span className="kicker">Demonstration · PRAXIS {lab === 'core' ? 'CORE' : 'PI'}</span>
+            <span className="kicker">Demonstration · PRAXIS {LAB_LABEL[lab]}</span>
             <h1>{title}</h1>
             <p className="measure">This is the full engine running in your browser, with the same rules as a saved run. Nothing is stored on our servers and there is no assessed record. Choose a difficulty and begin.</p>
           </div>

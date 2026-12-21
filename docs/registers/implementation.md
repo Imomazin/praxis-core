@@ -4,6 +4,11 @@
 
 | Capability | Status | Evidence |
 | --- | --- | --- |
+| CAPSTONE engine: board, posture, initiatives as projects, intelligence inbox, 12-week campaign over one CORE enterprise | Browser verified (local production build); not deployed | `tests/engine/capstone.test.ts` (20 tests incl. ledger, AUC, replay, leakage, calibration), `tests/api/platform.test.ts` (capstone persistence), `tests/e2e/capstone-journey.mjs`, `docs/evidence/capstone/` |
+| CAPSTONE scenario: Kestrel (eight quarters, seven initiatives, three postures) | Browser verified; not deployed | `docs/scenarios/capstone-kestrel.md` |
+| Executive command centre and capstone debrief (PRAXIS COMMAND identity) | Browser verified; not deployed | Capstone journey: 10/10 steps, axe 0 violations, 390px no overflow |
+| Exhaustive typed lab registry (`LAB_ENGINES`, `assertNever`, server-only) | Unit and integration tested | `src/engine/registry.ts`; build fails if a client imports it |
+| Client-bundle leak check for assessed hidden data | Implemented | `npm run check:bundle` after `next build` |
 | Deterministic kernel (seeded streams, event DSL, double-entry ledger) | Built | `tests/engine/kernel.test.ts` |
 | CORE engine: demand, competitors, operations, supply, people, innovation, finance | Built | `tests/engine/core.test.ts` (accounting identities every period) |
 | CORE scenarios: Kestrel, Halden, Ledgerline, Adebayo | Built | Scenario inventory; all four run to completion in tests |
@@ -26,6 +31,9 @@
 | Research mode and export with consent | Not built | `research_consents` table only |
 | Password reset, account deletion, email | Not built | |
 | SSO, LTI, billing, analytics, AI | Not started | Integration register |
+| Capstone multiplayer (shared market clearing, round locking, role permissions) | Not started | Teams share one run, as for CORE |
+| Capstone decision previews and counterfactual branches | Not built | API returns an explicit "not yet available" error |
+| Visual identity migration of lab and teaching page bodies to PRAXIS COMMAND | Designed; partly implemented | Header, footer, homepage hero, command centre and capstone debrief migrated; other page bodies still use the paper identity |
 | OPERATIONS laboratory | Partial (formative practice) | Three playable contexts; independent engine, deterministic replay, 64-world paired policy comparison, export and UI; `tests/engine/operations.test.ts`. Institutional integration not built. |
 | STRATEGY, LEADERSHIP, STUDIO labs | Not started | Shown as "in development", with no actions |
 | SIT / SII / SIA constructs | Not started | Awaiting authorised specifications from Dr Imo J. Enang |

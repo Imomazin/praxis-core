@@ -15,3 +15,11 @@
 - **Not yet measured:** Core Web Vitals and manual screen-reader testing.
 
 - **OPERATIONS:** The standalone formative lab is not yet included in the persistent registry, cohorts, team editing or assessment. All three illustrative scenarios share a single-product assembly model. No age-dependent backlogs, food expiry, multi-product BOM, revenue accounting or validated lifecycle carbon inventory. Export the JSON before leaving the page.
+- **Capstone (Kestrel):**
+  - Single-team worlds against scripted competitors. There is no shared market clearing between human teams yet.
+  - No decision previews, counterfactual branches, attribution or luck analysis.
+  - Cumulative economic profit over eight quarters understates capability built late; there is no terminal-value measure.
+  - The parameters are illustrative and not empirically calibrated (see `docs/scenarios/capstone-kestrel.md`).
+  - The 12-week campaign map is fixed in the scenario. Instructors cannot yet edit weeks, resources or assessment.
+- **Visual identity:** the PRAXIS COMMAND identity covers the header, footer, homepage hero, command centre and capstone debrief. CORE, PI, Operations, teaching and scenario page bodies still use the earlier paper identity.
+- **Operations** is still outside the persistent institutional registry. `LAB_ENGINES` now makes adding it a typed, exhaustive change.

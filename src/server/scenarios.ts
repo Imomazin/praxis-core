@@ -1,3 +1,4 @@
+import { FULL_CATALOGUE } from '@/server/catalogue';
 /**
  * Scenario versions. Library scenarios are defined in code (src/engine/<lab>/scenarios)
  * and registered in scenario_versions with a content hash the first time
@@ -6,7 +7,7 @@
  */
 import 'server-only';
 import type pg from 'pg';
-import { CATALOGUE, LAB_ENGINE_VERSION, type AnyConfig, type LabKey } from '@/engine/registry';
+import { LAB_ENGINE_VERSION, type AnyConfig, type LabKey } from '@/engine/registry';
 import type { ScenarioMeta } from '@/engine/scenario';
 import { one } from './db';
 import { hashValue } from './hash';
@@ -25,7 +26,7 @@ export interface ScenarioVersionRow {
 }
 
 export async function ensureLibraryVersion(scenarioKey: string, db?: pg.PoolClient): Promise<ScenarioVersionRow> {
-  const entry = CATALOGUE.find((e) => e.meta.id === scenarioKey);
+  const entry = FULL_CATALOGUE.find((e) => e.meta.id === scenarioKey);
   if (!entry) throw notFound('That scenario does not exist.');
   const configHash = hashValue(entry.config);
   const existing = await one<ScenarioVersionRow>(

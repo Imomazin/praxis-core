@@ -1,0 +1,140 @@
+{
+  "base": "http://localhost:3100",
+  "startedAt": "2026-12-21T22:36:16.791Z",
+  "journeys": [
+    {
+      "name": "public pages render, link and pass axe",
+      "ok": true,
+      "ms": 17963
+    },
+    {
+      "name": "CORE demonstration: preview, play to the end, debrief, counterfactual",
+      "ok": true,
+      "ms": 8270
+    },
+    {
+      "name": "PI demonstration: intelligence, governance, schedule risk and debrief",
+      "ok": true,
+      "ms": 8192
+    },
+    {
+      "name": "Cohort journey: facilitator and participant, with injection and export",
+      "ok": true,
+      "ms": 11364
+    }
+  ],
+  "axe": [
+    {
+      "page": "home",
+      "violations": []
+    },
+    {
+      "page": "lab-core",
+      "violations": []
+    },
+    {
+      "page": "lab-pi",
+      "violations": []
+    },
+    {
+      "page": "scenarios",
+      "violations": []
+    },
+    {
+      "page": "scenario-adebayo",
+      "violations": []
+    },
+    {
+      "page": "teaching",
+      "violations": []
+    },
+    {
+      "page": "method",
+      "violations": []
+    },
+    {
+      "page": "status",
+      "violations": []
+    },
+    {
+      "page": "privacy",
+      "violations": []
+    },
+    {
+      "page": "sign-in",
+      "violations": []
+    },
+    {
+      "page": "core-workspace-decide",
+      "violations": []
+    },
+    {
+      "page": "core-workspace-situation",
+      "violations": []
+    },
+    {
+      "page": "core-debrief",
+      "violations": []
+    },
+    {
+      "page": "pi-workspace-decide",
+      "violations": []
+    },
+    {
+      "page": "pi-workspace-tabs",
+      "violations": []
+    },
+    {
+      "page": "pi-debrief",
+      "violations": []
+    },
+    {
+      "page": "teach-cohort",
+      "violations": []
+    },
+    {
+      "page": "dashboard",
+      "violations": []
+    }
+  ],
+  "consoleErrors": [],
+  "failures": [],
+  "linksChecked": [
+    "/",
+    "/labs/core",
+    "/labs/pi",
+    "/scenarios",
+    "/teaching",
+    "/method",
+    "/status",
+    "/sign-in",
+    "/register",
+    "/scenarios/capstone-kestrel",
+    "/demo/core-kestrel",
+    "/labs/operations",
+    "/dashboard",
+    "/privacy"
+  ],
+  "corePeriodsAfterFirst": 7,
+  "titleDuringJoinRefresh": [
+    "My Praxis · PRAXIS",
+    "My Praxis · PRAXIS",
+    "My Praxis · PRAXIS",
+    "My Praxis · PRAXIS",
+    "My Praxis · PRAXIS",
+    "My Praxis · PRAXIS"
+  ],
+  "csvSample": [
+    "\"participant_or_team\",\"assignment\",\"lab\",\"status\",\"period\",\"total_periods\",\"register_entries\",\"metric\",\"value\"",
+    "\"Pat Participant\",\"Northbridge Health\",\"pi\",\"active\",1,12,1,\"reportedStatus\",\"green\"",
+    "\"Pat Participant\",\"Northbridge Health\",\"pi\",\"active\",1,12,1,\"cpi\",1.417",
+    "\"Pat Participant\",\"Northbridge Health\",\"pi\",\"active\",1,12,1,\"spi\",0.95"
+  ],
+  "finishedAt": "2026-12-21T22:37:02.685Z",
+  "summary": {
+    "journeys": 4,
+    "failed": 0,
+    "axeSerious": 0,
+    "consoleErrors": 0
+  }
+}

@@ -325,9 +325,58 @@ export function sanitiseDecisions(config: CoreConfig, state: CoreState, d: CoreD
 // Step
 // ---------------------------------------------------------------------------
 
+/**
+ * One-off effects of strategic programmes that completed (or are being
+ * implemented) this period. Supplied by the capstone layer; CORE itself never
+ * creates them. All are applied once, before operations run.
+ */
+export interface ProgrammeEffects {
+  /** Production lines (or capacity blocks) commissioned this period. */
+  addLines?: number;
+  /** Additive change to process capability (0..1 scale). */
+  processCapability?: number;
+  /** Additive change to the automation level, which reduces labour hours per unit (clamped 0..0.6). */
+  automationLevel?: number;
+  /** Additive change to product quality (0..1 scale), by product id. */
+  productQuality?: Record<string, number>;
+  /** Additive change to pool skill (0..1 scale). */
+  poolSkill?: Partial<Record<WorkforcePool, number>>;
+  /** Additive change to pool engagement (0..1 scale). */
+  poolEngagement?: Partial<Record<WorkforcePool, number>>;
+  /** Additive change to supplier relationship (0..1 scale), by supplier id. */
+  supplierRelationship?: Record<string, number>;
+  /** Multiplicative capacity factor for this period only (implementation disruption). */
+  capacityFactor?: number;
+  /** Additive change to awareness of a product in every segment (0..1 scale), by product id. */
+  awareness?: Record<string, number>;
+  /** A development programme has made the scenario's new product ready to launch. */
+  productReady?: boolean;
+}
+
+/**
+ * Strategic programme spending and effects for one period. Every amount is
+ * posted to the CORE ledger here and only here, so it enters the accounts
+ * exactly once.
+ */
+export interface ProgrammeInput {
+  /** Capital spend this period, capitalised in PP&E as assets under construction. */
+  capex: number;
+  /** Operating spend this period, by expense account. */
+  opex: Partial<Record<'rnd' | 'people' | 'operatingOverhead' | 'admin' | 'marketing', number>>;
+  /** Assets under construction at the end of this period: inside PP&E but not depreciated. */
+  assetsUnderConstruction: number;
+  /** Assets under construction written off this period (cancelled programmes). Non-cash. */
+  impairment: number;
+  effects?: ProgrammeEffects;
+  /** Notices describing programme milestones (shown with the period's other notices). */
+  notices?: Notice[];
+}
+
 export interface StepOptions {
   /** Instructor- or participant-triggered event ids to inject this period. */
   injectEvents?: string[];
+  /** Strategic programmes run by the capstone layer. Absent for standalone CORE runs. */
+  programmes?: ProgrammeInput;
 }
 
 export function stepCore(config: CoreConfig, prev: CoreState, rawDecisions: CoreDecisions, opts: StepOptions = {}): CoreState {
@@ -368,6 +417,31 @@ export function stepCore(config: CoreConfig, prev: CoreState, rawDecisions: Core
     });
   }
   const mod = (target: string, base: number) => modified(s.events, target, base, t);
+
+  // ---- 1b. Strategic programme effects (capstone only) ---------------------
+  const prog = opts.programmes;
+  const fx = prog?.effects;
+  if (prog?.notices) notices.push(...prog.notices);
+  if (fx) {
+    if (fx.addLines) s.lines += fx.addLines;
+    if (fx.processCapability) s.processCapability = clamp01(s.processCapability + fx.processCapability);
+    if (fx.automationLevel) s.automationLevel = clamp(s.automationLevel + fx.automationLevel, 0, 0.6);
+    for (const [id, dq] of Object.entries(fx.productQuality ?? {})) {
+      const p = s.products.find((x) => x.id === id);
+      if (p) p.quality = clamp01(p.quality + dq);
+    }
+    for (const [k, v] of Object.entries(fx.poolSkill ?? {}) as [WorkforcePool, number][]) s.pools[k].skill = clamp01(s.pools[k].skill + v);
+    for (const [k, v] of Object.entries(fx.poolEngagement ?? {}) as [WorkforcePool, number][]) s.pools[k].engagement = clamp01(s.pools[k].engagement + v);
+    for (const [id, v] of Object.entries(fx.awareness ?? {})) {
+      const p = s.products.find((x) => x.id === id);
+      if (p) for (const k of Object.keys(p.awareness)) p.awareness[k] = clamp01(p.awareness[k] + v);
+    }
+    if (fx.productReady && !s.innovation.productReady) s.innovation.productReady = true;
+    for (const [id, v] of Object.entries(fx.supplierRelationship ?? {})) {
+      const sup = s.suppliers.find((x) => x.id === id);
+      if (sup) sup.relationship = clamp01(sup.relationship + v);
+    }
+  }
 
   // ---- 2. Economy ----------------------------------------------------------
   const econ = stream(seed, t, 'economy');
@@ -756,7 +830,7 @@ export function stepCore(config: CoreConfig, prev: CoreState, rawDecisions: Core
     s.processCapability * 0.97 + (1 - s.processCapability) * 0.35 * saturate(d.operations.processImprovement, ops.processCapabilityScale),
   );
   const performance = 0.9 + 0.08 * s.processCapability;
-  const capacityUnits = mod('ops.capacity', s.lines * ops.unitsPerLinePerQuarter);
+  const capacityUnits = mod('ops.capacity', s.lines * ops.unitsPerLinePerQuarter) * clamp(fx?.capacityFactor ?? 1, 0.5, 1.2);
   const effectiveCapacity = capacityUnits * availability * performance;
 
   const opsPool = s.pools.operations;
@@ -1228,9 +1302,18 @@ export function stepCore(config: CoreConfig, prev: CoreState, rawDecisions: Core
   // Capex
   const capex = d.operations.capacityOrders * ops.lineCapex;
   L.move('Capacity investment', 'ppeGross', 'cash', capex, 'investing', 'Capital expenditure');
-  // Depreciation
-  const netBook = L.balances.ppeGross + L.balances.accumDepreciation;
-  const dep = Math.min(Math.max(0, netBook), L.balances.ppeGross / (ops.depreciationYears * 4));
+  // Strategic programmes (capstone): capital spend, operating spend and write-offs
+  if (prog) {
+    L.move('Strategic programme capital expenditure', 'ppeGross', 'cash', prog.capex, 'investing', 'Capital expenditure');
+    const opexLabels = { rnd: 'Programme spend: R&D', people: 'Programme spend: people', operatingOverhead: 'Programme spend: operations', admin: 'Programme spend: systems & change', marketing: 'Programme spend: marketing' } as const;
+    for (const [acct, amt] of Object.entries(prog.opex) as [keyof typeof opexLabels, number][]) L.move(opexLabels[acct], acct, 'cash', amt ?? 0, 'operating', 'Strategic programmes');
+    // Non-cash: reported with depreciation ("depreciation and impairment") so the indirect cash flow adds it back.
+    L.move('Impairment of cancelled programme assets', 'depreciation', 'ppeGross', prog.impairment);
+  }
+  // Depreciation (assets under construction are not depreciated until commissioned)
+  const auc = prog ? Math.max(0, prog.assetsUnderConstruction) : 0;
+  const netBook = L.balances.ppeGross + L.balances.accumDepreciation - auc;
+  const dep = Math.min(Math.max(0, netBook), Math.max(0, L.balances.ppeGross - auc) / (ops.depreciationYears * 4));
   L.move('Depreciation', 'depreciation', 'accumDepreciation', dep);
   // Interest on opening balances
   const rate = s.economy.interestRate;

@@ -1,34 +1,48 @@
+import { FULL_CATALOGUE } from '@/server/catalogue';
 import Link from 'next/link';
 import { LABS } from '@/lib/labs';
-import { CATALOGUE } from '@/engine/registry';
+
 import { EnginePreviewLazy } from '@/home/EnginePreviewLazy';
+import { CommandHeroArt } from '@/home/CommandHeroArt';
 
 export default function Home() {
-  const count = (lab: string) => CATALOGUE.filter((e) => e.lab === lab).length;
+  const count = (lab: string) => FULL_CATALOGUE.filter((e) => e.lab === lab).length;
   return (
     <>
-      <section className="hero-home">
-        <div className="wrap stack-lg">
-          <span className="kicker plain">Ambidexters · PRAXIS · experiential management laboratory</span>
-          <h1>
-            Run the organisation. Then see <em>exactly why</em> it went the way it did.
-          </h1>
-          <p className="lede">
-            Make interdependent decisions under uncertainty, in a model where every number reconciles. Afterwards, trace the mechanisms, branch from any period to test an alternative, and separate the quality of your decisions from the luck of the draw.
-          </p>
-          <div className="row">
-            <Link className="btn btn-primary btn-lg" href="/demo/core-kestrel">
-              Try PRAXIS CORE, no account needed
-            </Link>
-            <Link className="btn btn-lg" href="/demo/pi-northbridge">
-              Try PRAXIS PI
-            </Link>
-            <Link className="btn btn-ghost btn-lg" href="/teaching">
-              For instructors
-            </Link>
+      <div className="cmd lab-capstone">
+        <section className="cmd-hero" aria-labelledby="hero-h">
+          <div className="inner">
+            <div className="stack-lg">
+              <span className="cmd-eyebrow"><b>Ambidexters · PRAXIS</b> · experiential management laboratory</span>
+              <h1 id="hero-h">
+                Take command of <em>one company</em>. Live with every decision.
+              </h1>
+              <p className="lede">
+                Commit to a strategy, win the board&rsquo;s approval, run initiatives whose reports drift from the truth, and steer the whole enterprise through eight quarters. Every number reconciles, and afterwards you see exactly what was hidden and why it went the way it did.
+              </p>
+              <div className="row">
+                <Link className="btn btn-lab btn-lg" href="/scenarios/capstone-kestrel">
+                  Enter the capstone
+                </Link>
+                <Link className="btn btn-lg" href="/demo/core-kestrel">
+                  Try PRAXIS CORE, no account needed
+                </Link>
+                <Link className="btn btn-ghost btn-lg" href="/teaching">
+                  For instructors
+                </Link>
+              </div>
+              <p className="tiny muted">The capstone needs an account because its hidden state stays on the server. PRAXIS CORE and PI run as browser demonstrations.</p>
+            </div>
+            <CommandHeroArt />
           </div>
-        </div>
-      </section>
+        </section>
+        <section className="cmd-pillars" aria-label="What the capstone involves">
+          <article className="cmd-pillar"><span className="cmd-eyebrow"><b>01</b> Boardroom</span><h3>A board that has to be persuaded</h3><p>Commit to a competitive posture. Initiatives above the delegated limit need board approval, which depends on its confidence in you.</p></article>
+          <article className="cmd-pillar"><span className="cmd-eyebrow"><b>02</b> Programmes</span><h3>Projects that behave like projects</h3><p>Costs and durations are uncertain, teams report optimistically, and benefits arrive only after completion. Audits cost attention.</p></article>
+          <article className="cmd-pillar"><span className="cmd-eyebrow"><b>03</b> Intelligence</span><h3>Facts, forecasts and rumours</h3><p>Every inbox item is labelled by kind and reliability. You cannot investigate everything; findings arrive a quarter later.</p></article>
+          <article className="cmd-pillar"><span className="cmd-eyebrow"><b>04</b> Debrief</span><h3>The reveal</h3><p>When the campaign ends, see true costs against business cases, which rumours were false, and how the board judged you, quarter by quarter.</p></article>
+        </section>
+      </div>
 
       <section className="section">
         <div className="wrap stack-lg">

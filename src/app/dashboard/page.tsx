@@ -1,9 +1,10 @@
+import { FULL_CATALOGUE } from '@/server/catalogue';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { pageActor, load } from '@/server/pages';
 import { listRuns } from '@/server/runs';
 import { listCohorts } from '@/server/cohorts';
-import { CATALOGUE } from '@/engine/registry';
+import { LAB_LABEL } from '@/engine/registry';
 import { StartRun } from '@/components/StartRun';
 import { JoinCohort, StartAssignment } from '@/components/ParticipantActions';
 import { DIFFICULTY_LABEL, dateTime, money, pct } from '@/lib/format';
@@ -11,9 +12,10 @@ import { DIFFICULTY_LABEL, dateTime, money, pct } from '@/lib/format';
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = { title: 'My Praxis' };
 
-type Headline = { cash?: number; netIncome?: number | null; marketShare?: number | null; reportedStatus?: string | null; spi?: number | null; cpi?: number | null };
+type Headline = { boardConfidence?: number; cash?: number; netIncome?: number | null; marketShare?: number | null; reportedStatus?: string | null; spi?: number | null; cpi?: number | null };
 
 function headlineText(lab: string, h: Headline) {
+  if (lab === 'capstone') return h.netIncome === null || h.netIncome === undefined ? 'Not started' : `Cash ${money(h.cash ?? 0)} · last net income ${money(h.netIncome)} · board confidence ${Math.round((h.boardConfidence ?? 0) * 100)}`;
   if (lab === 'core') return h.netIncome === null || h.netIncome === undefined ? 'Not started' : `Cash ${money(h.cash ?? 0)} · last net income ${money(h.netIncome)} · share ${pct(h.marketShare ?? 0, 1)}`;
   if (!h.reportedStatus) return 'Not started';
   return `Declared ${h.reportedStatus} · SPI ${(h.spi ?? 0).toFixed(2)} · CPI ${(h.cpi ?? 0).toFixed(2)}`;
@@ -65,7 +67,7 @@ export default async function Dashboard() {
                         {DIFFICULTY_LABEL[r.difficulty]} · {r.is_practice ? 'practice' : r.team_id ? 'team assignment' : 'assignment'}
                       </div>
                     </th>
-                    <td>{r.lab === 'core' ? 'CORE' : 'PI'}</td>
+                    <td>{LAB_LABEL[r.lab]}</td>
                     <td className="num">
                       {r.current_period} of {r.total_periods}
                     </td>
@@ -135,11 +137,11 @@ export default async function Dashboard() {
             <h2 style={{ fontSize: 22 }}>Start a practice run</h2>
             <p className="small muted">Practice runs are saved to your account, replayable and debriefed, but not part of any cohort.</p>
             <ul className="list-ruled">
-              {CATALOGUE.map((e) => (
+              {FULL_CATALOGUE.map((e) => (
                 <li key={e.meta.id} className={`stack lab-${e.lab}`} style={{ gap: 8 }}>
                   <div className="row-between">
                     <span>
-                      <b>{e.meta.title}</b> <span className="tiny muted">· PRAXIS {e.lab === 'core' ? 'CORE' : 'PI'} · {e.meta.periodsLabel}</span>
+                      <b>{e.meta.title}</b> <span className="tiny muted">· PRAXIS {LAB_LABEL[e.lab]} · {e.meta.periodsLabel}</span>
                     </span>
                     <Link className="small" href={`/scenarios/${e.meta.id}`}>
                       About
@@ -162,7 +164,7 @@ export default async function Dashboard() {
                 <span>
                   <b>{r.title}</b>{' '}
                   <span className="small muted">
-                    · {r.lab === 'core' ? 'CORE' : 'PI'} · {DIFFICULTY_LABEL[r.difficulty]} · {r.status} · {headlineText(r.lab, r.headline as Headline)}
+                    · {LAB_LABEL[r.lab]} · {DIFFICULTY_LABEL[r.difficulty]} · {r.status} · {headlineText(r.lab, r.headline as Headline)}
                   </span>
                 </span>
                 <span className="row">

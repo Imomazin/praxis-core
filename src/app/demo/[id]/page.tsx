@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { findScenario } from '@/engine/registry';
+import { findScenario, demoAllowed } from '@/engine/registry';
 import { currentActor } from '@/server/actor';
 import { DemoClient } from '@/demo/DemoClient';
 
@@ -14,7 +14,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
 export default async function DemoPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const entry = findScenario(id);
-  if (!entry) notFound();
+  if (!entry || !demoAllowed(entry) || entry.lab === 'capstone') notFound();
   const actor = await currentActor();
   return <DemoClient scenarioKey={id} title={entry.meta.title} lab={entry.lab} defaultDifficulty={entry.meta.defaultDifficulty} signedIn={Boolean(actor)} />;
 }

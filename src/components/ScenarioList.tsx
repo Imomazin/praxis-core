@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import type { CatalogueEntry } from '@/engine/registry';
+import { demoAllowed, type CatalogueEntry } from '@/engine/registry';
 import { posterFor } from '@/lib/media';
 import { StartRun } from './StartRun';
 import { DIFFICULTY_LABEL } from '@/lib/format';
@@ -22,7 +22,7 @@ export function ScenarioList({ entries, signedIn }: { entries: CatalogueEntry[];
               <p className="ink2">{e.meta.subtitle}</p>
             </div>
             <p className="small">{e.meta.summary}</p>
-            <StartRun scenarioKey={e.meta.id} defaultDifficulty={e.meta.defaultDifficulty} signedIn={signedIn} />
+            <StartRun scenarioKey={e.meta.id} defaultDifficulty={e.meta.defaultDifficulty} signedIn={signedIn} demo={demoAllowed(e)} />
           </div>
         </li>
       ))}

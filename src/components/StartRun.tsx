@@ -6,11 +6,26 @@ import { api } from '@/workspace/api';
 import { DIFFICULTY_LABEL } from '@/lib/format';
 
 /** Starts a saved practice run (signed in) or points to the demonstration and account creation. */
-export function StartRun({ scenarioKey, defaultDifficulty, signedIn, compact = false }: { scenarioKey: string; defaultDifficulty: string; signedIn: boolean; compact?: boolean }) {
+export function StartRun({ scenarioKey, defaultDifficulty, signedIn, compact = false, demo = true }: { scenarioKey: string; defaultDifficulty: string; signedIn: boolean; compact?: boolean; demo?: boolean }) {
   const router = useRouter();
   const [difficulty, setDifficulty] = useState(defaultDifficulty);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  if (!signedIn && !demo) {
+    return (
+      <div className="stack" style={{ gap: 8 }}>
+        <div className="row">
+          <Link className="btn btn-lab" href={`/sign-in?next=${encodeURIComponent(`/scenarios/${scenarioKey}`)}`}>
+            Sign in to run it
+          </Link>
+          <Link className="btn btn-ghost" href={`/register?next=${encodeURIComponent(`/scenarios/${scenarioKey}`)}`}>
+            Create an account
+          </Link>
+        </div>
+        <p className="tiny muted">There is no browser demonstration: its hidden state (true project costs, rumour findings) is kept on the server so it never reaches your browser.</p>
+      </div>
+    );
+  }
   if (!signedIn) {
     return (
       <div className="row">
@@ -51,7 +66,7 @@ export function StartRun({ scenarioKey, defaultDifficulty, signedIn, compact = f
           {busy ? <span className="spinner" aria-hidden="true" /> : null}
           Start a saved practice run
         </button>
-        {!compact ? (
+        {!compact && demo ? (
           <Link className="btn btn-ghost" href={`/demo/${scenarioKey}`}>
             Demonstration instead
           </Link>

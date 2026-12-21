@@ -1,7 +1,7 @@
 'use client';
 import { api, newIdempotencyKey } from './api';
 import type { Adapter, PreviewResponse, RegisterDraft, WorkspaceData } from './types';
-import { findScenario, initState, stepState, participantView, publicConfig, defaultsFor, type AnyState } from '@/engine/registry';
+import { findDemoScenario, demoInit, demoStep, demoView, demoPublicConfig, demoDefaults, type DemoState as AnyState } from '@/engine/demo-registry';
 import { previewDecisions } from '@/engine/core/analysis';
 import { piScheduleRisk } from '@/engine/pi/analysis';
 import type { CoreConfig, CoreDecisions, CoreState } from '@/engine/core/types';
@@ -43,13 +43,13 @@ export interface DemoSession {
 }
 
 export function createDemo(scenarioKey: string, difficulty: Difficulty, seed: number): DemoSession {
-  const entry = findScenario(scenarioKey);
+  const entry = findDemoScenario(scenarioKey);
   if (!entry) throw new Error('Unknown scenario');
-  return { scenarioKey, difficulty, seed, state: initState(entry.lab, entry.config, { scenarioId: entry.meta.id, scenarioVersion: entry.meta.version, seed, difficulty }), register: [] };
+  return { scenarioKey, difficulty, seed, state: demoInit(entry, { scenarioId: entry.meta.id, scenarioVersion: entry.meta.version, seed, difficulty }), register: [] };
 }
 
 export function demoData(demo: DemoSession, draft?: unknown, draftRegister: RegisterDraft[] = []): WorkspaceData {
-  const entry = findScenario(demo.scenarioKey)!;
+  const entry = findDemoScenario(demo.scenarioKey)!;
   const s = demo.state;
   return {
     run: {
@@ -69,9 +69,9 @@ export function demoData(demo: DemoSession, draft?: unknown, draftRegister: Regi
     },
     access: 'demo',
     meta: entry.meta,
-    config: publicConfig(entry.lab, entry.config),
-    view: participantView(entry.lab, entry.config, s),
-    draft: draft ?? defaultsFor(entry.lab, entry.config, s),
+    config: demoPublicConfig(entry),
+    view: demoView(entry, s),
+    draft: draft ?? demoDefaults(entry, s),
     draftRegister,
     instructorEvents: [],
     finished: s.status !== 'active',
@@ -79,7 +79,7 @@ export function demoData(demo: DemoSession, draft?: unknown, draftRegister: Regi
 }
 
 export function demoAdapter(demo: DemoSession, onChange: (d: DemoSession) => void): Adapter {
-  const entry = findScenario(demo.scenarioKey)!;
+  const entry = findDemoScenario(demo.scenarioKey)!;
   return {
     mode: 'demo',
     debriefHref: `/demo/${demo.scenarioKey}/debrief`,
@@ -91,7 +91,7 @@ export function demoAdapter(demo: DemoSession, onChange: (d: DemoSession) => voi
       // Yield to the browser so the busy state paints before the engine runs.
       await new Promise((r) => setTimeout(r, 0));
       // The engine validates decisions itself, exactly as for persisted runs.
-      const next = stepState(entry.lab, entry.config, demo.state, decisions);
+      const next = demoStep(entry, demo.state, decisions);
       demo.state = next;
       demo.register.push(...register.map((r) => ({ ...r, period })));
       onChange(demo);

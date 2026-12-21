@@ -1,4 +1,5 @@
 'use client';
+import { LAB_LABEL, type LabKey } from '@/engine/labs';
 import { useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { api } from '@/workspace/api';
@@ -137,7 +138,7 @@ export function CreateAssignment({ cohortId, scenarios }: { cohortId: string; sc
           >
             {scenarios.map((s) => (
               <option key={s.id} value={s.id}>
-                {s.title} ({s.lab === 'core' ? 'CORE' : 'PI'})
+                {s.title} ({LAB_LABEL[s.lab as LabKey]})
               </option>
             ))}
           </select>

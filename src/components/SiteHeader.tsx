@@ -15,7 +15,7 @@ export async function SiteHeader() {
     { href: '/status', label: 'Status' },
   ];
   return (
-    <header className={`site-header${actor ? ' signed-in' : ''}`}>
+    <header className={`site-header cmd${actor ? ' signed-in' : ''}`}>
       <div className="wrap bar">
         <Link href="/" className="wordmark">
           <b>PRAXIS</b>

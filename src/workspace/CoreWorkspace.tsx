@@ -377,7 +377,22 @@ export function CoreWorkspace({ initial, adapter }: { initial: CoreWorkspaceData
 // Decision form
 // ---------------------------------------------------------------------------
 
-function CoreDecisionForm({ d, update, data, reg, setReg }: { d: CoreDecisions; update: (fn: (x: CoreDecisions) => void) => void; data: CoreWorkspaceData; reg: RegisterDraft; setReg: (r: RegisterDraft) => void }) {
+export function CoreDecisionForm({
+  d,
+  update,
+  data,
+  reg,
+  setReg,
+  capacityNote,
+}: {
+  d: CoreDecisions;
+  update: (fn: (x: CoreDecisions) => void) => void;
+  data: { config: CoreWorkspaceData['config']; view: Omit<CoreWorkspaceData['view'], 'seed'> };
+  reg: RegisterDraft;
+  setReg: (r: RegisterDraft) => void;
+  /** When set, direct capacity orders are replaced by this explanation (capacity comes from elsewhere). */
+  capacityNote?: string;
+}) {
   const { config, view } = data;
   const cur = config.currencySymbol;
   const mts = config.archetype === 'make_to_stock';
@@ -473,7 +488,7 @@ function CoreDecisionForm({ d, update, data, reg, setReg }: { d: CoreDecisions; 
           <div className="decision-group">
             <h3>Capacity and condition</h3>
             <div className="decision-grid" style={{ marginTop: 10 }}>
-              <NumberField label={mts ? 'Order new production lines' : 'Order capacity blocks'} value={d.operations.capacityOrders} min={0} max={10} onChange={(v) => update((x) => void (x.operations.capacityOrders = Math.round(v)))} hint={`${money(config.operations.lineCapex, cur)} each; arrives after ${config.operations.lineLeadTimeQuarters} quarter(s).`} />
+{capacityNote ? <p className="small notice notice-info">{capacityNote}</p> :               <NumberField label={mts ? 'Order new production lines' : 'Order capacity blocks'} value={d.operations.capacityOrders} min={0} max={10} onChange={(v) => update((x) => void (x.operations.capacityOrders = Math.round(v)))} hint={`${money(config.operations.lineCapex, cur)} each; arrives after ${config.operations.lineLeadTimeQuarters} quarter(s).`} />}
               <NumberField label="Maintenance" suffix={cur} value={d.operations.maintenance} step={1000} min={0} onChange={(v) => update((x) => void (x.operations.maintenance = v))} hint={`Condition now ${pct(view.condition)}. Neglect raises breakdown risk later.`} />
               <NumberField label="Process improvement" suffix={cur} value={d.operations.processImprovement} step={1000} min={0} onChange={(v) => update((x) => void (x.operations.processImprovement = v))} hint={`Capability now ${pct(view.processCapability)}. Returns diminish.`} />
               <NumberField label="Maximum overtime" suffix="share of hours" value={d.operations.overtimePolicy} step={0.05} min={0} max={0.25} onChange={(v) => update((x) => void (x.operations.overtimePolicy = v))} hint="0 to 0.25. Sustained overtime raises workload and turnover." />

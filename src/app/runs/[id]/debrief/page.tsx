@@ -5,6 +5,7 @@ import { HttpError } from '@/server/errors';
 import { load, pageActor } from '@/server/pages';
 import { ServerDebrief } from '@/debrief/ServerDebrief';
 import type { DebriefData } from '@/debrief/DebriefView';
+import { CapstoneDebriefView, type CapstoneDebriefData } from '@/capstone/CapstoneDebriefView';
 
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = { title: 'Debrief' };
@@ -36,5 +37,6 @@ export default async function DebriefPage({ params }: { params: Promise<{ id: st
       </div>
     );
   }
+  if (data.lab === 'capstone') return <CapstoneDebriefView data={JSON.parse(JSON.stringify(data)) as CapstoneDebriefData} />;
   return <ServerDebrief data={JSON.parse(JSON.stringify(data)) as DebriefData} />;
 }

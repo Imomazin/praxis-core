@@ -1,0 +1,99 @@
+{
+  "base": "http://localhost:3100",
+  "startedAt": "2026-12-21T22:37:02.932Z",
+  "steps": [
+    {
+      "name": "homepage (command identity)",
+      "ok": true,
+      "ms": 1310
+    },
+    {
+      "name": "capstone scenario page requires an account (no browser demo)",
+      "ok": true,
+      "ms": 1455
+    },
+    {
+      "name": "register and start the campaign",
+      "ok": true,
+      "ms": 1709
+    },
+    {
+      "name": "boardroom: commit posture and propose initiatives",
+      "ok": true,
+      "ms": 975
+    },
+    {
+      "name": "every room renders and passes axe",
+      "ok": true,
+      "ms": 2071
+    },
+    {
+      "name": "quarter 1 outcome reveal",
+      "ok": true,
+      "ms": 30805
+    },
+    {
+      "name": "commission an audit and see the finding next quarter",
+      "ok": true,
+      "ms": 2038
+    },
+    {
+      "name": "play to the end of the campaign",
+      "ok": true,
+      "ms": 1270
+    },
+    {
+      "name": "debrief reveals programmes, intelligence and the board",
+      "ok": true,
+      "ms": 2128
+    },
+    {
+      "name": "mobile layout (390px) has no horizontal overflow",
+      "ok": true,
+      "ms": 2397
+    }
+  ],
+  "axe": [
+    {
+      "page": "home",
+      "violations": []
+    },
+    {
+      "page": "boardroom",
+      "violations": []
+    },
+    {
+      "page": "situation",
+      "violations": []
+    },
+    {
+      "page": "functions",
+      "violations": []
+    },
+    {
+      "page": "intelligence",
+      "violations": []
+    },
+    {
+      "page": "campaign",
+      "violations": []
+    },
+    {
+      "page": "accounts",
+      "violations": []
+    },
+    {
+      "page": "reveal",
+      "violations": []
+    },
+    {
+      "page": "debrief",
+      "violations": []
+    }
+  ],
+  "consoleErrors": [],
+  "failures": [],
+  "leaks": [],
+  "runUrl": "http://localhost:3100/runs/0ae0bc70-88c3-461b-95c8-a160246e8811",
+  "finishedAt": "2026-12-21T22:37:49.227Z"
+}

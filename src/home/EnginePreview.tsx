@@ -1,7 +1,7 @@
 'use client';
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
-import { findScenario, initState, defaultsFor } from '@/engine/registry';
+import { findDemoScenario, demoInit, demoDefaults } from '@/engine/demo-registry';
 import { previewDecisions, type PreviewResult } from '@/engine/core/analysis';
 import type { CoreConfig, CoreDecisions, CoreState } from '@/engine/core/types';
 import { IntervalChart } from '@/components/charts';
@@ -13,10 +13,10 @@ import { money, pct } from '@/lib/format';
  * sent anywhere.
  */
 export default function EnginePreview() {
-  const entry = findScenario('core-kestrel')!;
+  const entry = findDemoScenario('core-kestrel')!;
   const config = entry.config as CoreConfig;
-  const state = useMemo(() => initState('core', config, { scenarioId: entry.meta.id, scenarioVersion: entry.meta.version, seed: 2027, difficulty: 'intermediate' }) as CoreState, [config, entry.meta]);
-  const base = useMemo(() => defaultsFor('core', config, state) as CoreDecisions, [config, state]);
+  const state = useMemo(() => demoInit(entry, { scenarioId: entry.meta.id, scenarioVersion: entry.meta.version, seed: 2027, difficulty: 'intermediate' }) as CoreState, [config, entry.meta]);
+  const base = useMemo(() => demoDefaults(entry, state) as CoreDecisions, [config, state]);
   const product = config.products.find((p) => !p.locked)!;
   const basePrice = base.commercial.products[product.id].price;
   const baseMkt = base.commercial.products[product.id].marketing;

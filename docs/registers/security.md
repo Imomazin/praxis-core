@@ -9,6 +9,8 @@
 | S-05 | Hidden simulation truths withheld from participants during play; counterfactuals refused until a run ends | In place |
 | S-06 | Idempotency keys and optimistic concurrency on decision writes | In place |
 | S-07 | Demonstration mode ships scenario configs, including fixed hidden parameters, in the client bundle | Accepted risk for formative use. Mitigation before high-stakes use: assessed scenario versions not exposed to demonstrations, or seeded hidden-parameter variation per assignment |
+| S-11 | Capstone hidden state (true project cost, duration, progress, reporting bias, rumour findings) must never reach a participant | In place: participant view and public config strip it; capstone scenario data and engine are excluded from client bundles (server-only registry and catalogue, `check:bundle`); seed and facilitator notes withheld from participants during play (API and browser tests) |
+| S-12 | Facilitator notes were returned to participants in run payloads and the public scenario API | Fixed: stripped for non-facilitators in `getRun` and `/api/scenarios` |
 | S-08 | CSV export neutralises spreadsheet formulas in text cells; numbers stay numeric | In place (API test) |
 | S-09 | Security headers: nosniff, frame-options, referrer-policy, permissions-policy, COOP | In place |
 | S-10 | No Content-Security-Policy yet | Open |

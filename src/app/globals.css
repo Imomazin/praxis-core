@@ -21,6 +21,7 @@
 
   /* Laboratory identities */
   --lab-core: #1e5e52;
+  --lab-capstone: #0b6670;
   --lab-pi: #a2402a;
   --lab-strategy: #2f4c86;
   --lab-operations: #85601a;
@@ -89,6 +90,8 @@
     --focus: #8fa8f0;
     --overlay: rgba(0, 0, 0, 0.65);
     --lab-core: #5db3a0;
+  --lab-capstone: #4cc9d6;
+    --lab-capstone: #4cc9d6;
     --lab-pi: #e0825f;
     --lab-strategy: #8fa8e8;
     --lab-operations: #d9ae55;
@@ -147,6 +150,7 @@
 }
 
 .lab-core { --lab: var(--lab-core); }
+.lab-capstone { --lab: var(--lab-capstone); }
 .lab-pi { --lab: var(--lab-pi); }
 .lab-strategy { --lab: var(--lab-strategy); }
 .lab-operations { --lab: var(--lab-operations); }

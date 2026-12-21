@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { loadDemo } from '@/workspace/demoStore';
 import { demoData } from '@/workspace/adapters';
-import { findScenario, initState } from '@/engine/registry';
+import { findDemoScenario, demoInit } from '@/engine/demo-registry';
 import { buildDebrief } from '@/engine/debrief';
 import { runCounterfactual } from '@/engine/core/analysis';
 import { runPiCounterfactual } from '@/engine/pi/analysis';
@@ -19,12 +19,12 @@ export function DemoDebrief({ scenarioKey }: { scenarioKey: string }) {
 
   useEffect(() => {
     const demo = loadDemo(scenarioKey);
-    const entry = findScenario(scenarioKey);
+    const entry = findDemoScenario(scenarioKey);
     if (!demo || !entry) return setState('missing');
     if (demo.state.status === 'active') return setState('active');
     // Let the loading state paint before the analyses run.
     const t = setTimeout(() => {
-      const init = initState(entry.lab, entry.config, { scenarioId: entry.meta.id, scenarioVersion: entry.meta.version, seed: demo.seed, difficulty: demo.difficulty });
+      const init = demoInit(entry, { scenarioId: entry.meta.id, scenarioVersion: entry.meta.version, seed: demo.seed, difficulty: demo.difficulty });
       const register = demo.register as unknown as RegisterEntry[];
       const result = buildDebrief(entry.lab, entry.config, entry.meta.rubric, init, demo.state, register, undefined, { luckReplicates: 24, evaluations: 8 });
       const base = demoData(demo);
@@ -59,7 +59,7 @@ export function DemoDebrief({ scenarioKey }: { scenarioKey: string }) {
       </div>
     );
   }
-  const entry = findScenario(scenarioKey)!;
+  const entry = findDemoScenario(scenarioKey)!;
   const run = async (fromPeriod: number, decisions: unknown) => {
     await new Promise((r) => setTimeout(r, 0));
     return entry.lab === 'core'

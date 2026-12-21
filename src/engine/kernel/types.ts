@@ -4,7 +4,7 @@
 
 export const ENGINE_VERSION = '1.0.0';
 
-export type LabId = 'core' | 'pi' | 'strategy' | 'operations' | 'leadership';
+export type LabId = 'core' | 'pi' | 'capstone' | 'strategy' | 'operations' | 'leadership';
 
 export type Difficulty = 'foundation' | 'intermediate' | 'advanced' | 'executive';
 

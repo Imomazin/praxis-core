@@ -35,6 +35,9 @@ import { previewDecisions, runCounterfactual } from '@/engine/core/analysis';
 import { buildDebrief } from '@/engine/debrief';
 import { piScheduleRisk, runPiCounterfactual, progressGap } from '@/engine/pi/analysis';
 import { cloneState } from '@/engine/kernel/math';
+import type { CapstoneConfig, CapstoneState } from '@/engine/capstone/types';
+import { assertNever } from '@/engine/registry';
+import { confidenceBand } from '@/engine/capstone/model';
 
 export interface RunRow {
   id: string;
@@ -179,27 +182,44 @@ export async function createRun(actor: Actor, input: CreateRunInput, meta: { ip?
 // Listing and views
 // ---------------------------------------------------------------------------
 
-function headline(lab: LabKey, state: AnyState) {
-  if (lab === 'core') {
-    const s = state as CoreState;
-    const last = s.history.at(-1);
-    return {
-      cash: s.balances.cash,
-      netIncome: last?.kpis.netIncome ?? null,
-      revenue: last?.kpis.revenue ?? null,
-      marketShare: last?.kpis.marketShare ?? null,
-      cumulativeEconomicProfit: s.history.reduce((a, h) => a + h.kpis.economicProfit, 0),
-    };
-  }
-  const s = state as PiState;
+function coreHeadline(s: CoreState) {
   const last = s.history.at(-1);
   return {
-    reportedStatus: last?.decisions.report.status ?? null,
-    cpi: last?.evmReported.cpi ?? null,
-    spi: last?.evmReported.spi ?? null,
-    actualCost: s.actualCost,
-    goLivePeriod: s.goLive.period ?? null,
+    cash: s.balances.cash,
+    netIncome: last?.kpis.netIncome ?? null,
+    revenue: last?.kpis.revenue ?? null,
+    marketShare: last?.kpis.marketShare ?? null,
+    cumulativeEconomicProfit: s.history.reduce((a, h) => a + h.kpis.economicProfit, 0),
   };
+}
+
+function headline(lab: LabKey, state: AnyState) {
+  switch (lab) {
+    case 'core':
+      return coreHeadline(state as CoreState);
+    case 'capstone': {
+      const s = state as CapstoneState;
+      return {
+        ...coreHeadline(s.core),
+        boardConfidence: s.board.confidence,
+        posture: s.board.posture,
+        activeProjects: s.projects.filter((p) => p.status === 'active' || p.status === 'paused').length,
+      };
+    }
+    case 'pi': {
+      const s = state as PiState;
+      const last = s.history.at(-1);
+      return {
+        reportedStatus: last?.decisions.report.status ?? null,
+        cpi: last?.evmReported.cpi ?? null,
+        spi: last?.evmReported.spi ?? null,
+        actualCost: s.actualCost,
+        goLivePeriod: s.goLive.period ?? null,
+      };
+    }
+    default:
+      return assertNever(lab, 'lab');
+  }
 }
 
 export async function listRuns(actor: Actor) {
@@ -220,16 +240,21 @@ export async function getRun(actor: Actor, runId: string) {
   const version = await getScenarioVersion(run.scenario_version_id);
   const finished = run.status !== 'active';
   const view = participantView(run.lab, version.config, run.state);
+  const facilitator = access === 'facilitator';
+  // Facilitator notes reveal hidden conditions. In the capstone the seed is withheld too: with it, the
+  // deterministic engine could be re-run to recover hidden project truths.
+  const { instructorNotes: _notes, ...participantMeta } = version.meta;
+  const runSummary = summary(run);
   const base = {
-    run: summary(run),
+    run: !facilitator && !finished && run.lab === 'capstone' ? { ...runSummary, seed: null } : runSummary,
     access,
-    meta: version.meta,
+    meta: facilitator ? version.meta : { ...participantMeta, instructorNotes: [] as string[] },
     config: access === 'facilitator' ? version.config : publicConfig(run.lab, version.config),
     view,
     draft: run.draft ?? defaultsFor(run.lab, version.config, run.state),
     draftRegister: run.draft_register ?? [],
     draftUpdatedAt: run.draft_updated_at,
-    instructorEvents: access === 'facilitator' ? instructorEvents(version.config) : [],
+    instructorEvents: access === 'facilitator' ? instructorEvents(run.lab, version.config) : [],
     injections: access === 'facilitator' ? await q('select event_id, queued_for, created_at from sim_injections where session_id = $1 order by created_at', [run.id]) : [],
     finished,
   };
@@ -259,22 +284,47 @@ function summary(run: RunRow) {
 
 /** What a facilitator can see that participants cannot (for monitoring and coaching). */
 function instructorLens(lab: LabKey, config: unknown, state: AnyState) {
-  if (lab === 'pi') {
-    const s = state as PiState;
-    const last = s.history.at(-1);
-    return {
-      trueStatus: last?.trueStatus ?? null,
-      trueFinishWeek: last?.forecast.trueFinishWeek ?? null,
-      progressGap: progressGap(config as PiConfig, s),
-      credibilityDebt: s.credibilityDebt,
-      threats: Object.values(s.threats).map((t) => ({ id: t.id, name: (config as PiConfig).threats.find((c) => c.id === t.id)?.name ?? t.id, level: t.level, identified: t.identified, materialised: t.materialised })),
-    };
+  switch (lab) {
+    case 'pi': {
+      const s = state as PiState;
+      const last = s.history.at(-1);
+      return {
+        trueStatus: last?.trueStatus ?? null,
+        trueFinishWeek: last?.forecast.trueFinishWeek ?? null,
+        progressGap: progressGap(config as PiConfig, s),
+        credibilityDebt: s.credibilityDebt,
+        threats: Object.values(s.threats).map((t) => ({ id: t.id, name: (config as PiConfig).threats.find((c) => c.id === t.id)?.name ?? t.id, level: t.level, identified: t.identified, materialised: t.materialised })),
+      };
+    }
+    case 'core': {
+      const s = state as CoreState;
+      return {
+        competitors: s.competitors.map((c) => ({ id: c.id, name: c.name, lastShare: c.lastShare, posture: c.postureNote })),
+        economy: s.economy,
+      };
+    }
+    case 'capstone': {
+      const s = state as CapstoneState;
+      return {
+        competitors: s.core.competitors.map((c) => ({ id: c.id, name: c.name, lastShare: c.lastShare, posture: c.postureNote })),
+        economy: s.core.economy,
+        board: { confidence: s.board.confidence, band: confidenceBand(s.board.confidence) },
+        projects: s.projects.map((p) => ({
+          id: p.id,
+          name: p.name,
+          status: p.status,
+          reportedProgress: p.reportedProgress,
+          trueProgress: p.trueProgress,
+          plannedBudget: p.plannedBudget,
+          trueCost: p.trueCost,
+          plannedQuarters: p.plannedQuarters,
+          trueQuarters: p.trueQuarters,
+        })),
+      };
+    }
+    default:
+      return assertNever(lab, 'lab');
   }
-  const s = state as CoreState;
-  return {
-    competitors: s.competitors.map((c) => ({ id: c.id, name: c.name, lastShare: c.lastShare, posture: c.postureNote })),
-    economy: s.economy,
-  };
 }
 
 // ---------------------------------------------------------------------------
@@ -365,6 +415,9 @@ export async function previewRun(actor: Actor, runId: string, draft: unknown) {
   if (!isParticipant(access)) throw forbidden();
   if (run.status !== 'active') throw conflict('This run has finished.');
   const version = await getScenarioVersion(run.scenario_version_id);
+  if (run.lab === 'capstone') {
+    throw badRequest('Decision previews are not yet available in the capstone: a preview would have to simulate the board and the initiative portfolio as well as the enterprise.');
+  }
   if (run.lab === 'core') {
     // Difficulty changes mechanics: at some levels decisions must be made without a preview.
     if (!DIFFICULTY_PROFILES[run.difficulty].previewAllowed) throw forbidden('Decision previews are not available at this difficulty.');
@@ -419,7 +472,9 @@ export async function counterfactual(actor: Actor, runId: string, input: { fromP
   const n = run.state.history.length;
   if (!Number.isInteger(input.fromPeriod) || input.fromPeriod < 1 || input.fromPeriod > n) throw badRequest(`Choose a period between 1 and ${n}.`);
   let result: unknown;
-  if (run.lab === 'core') {
+  if (run.lab === 'capstone') {
+    throw badRequest('Counterfactual branches are not yet available in the capstone. Use the programme and intelligence reveal in the debrief.');
+  } else if (run.lab === 'core') {
     result = runCounterfactual(version.config as CoreConfig, initial as CoreState, run.state as CoreState, input.fromPeriod, input.decisions as CoreDecisions);
   } else {
     result = runPiCounterfactual(version.config as PiConfig, initial as PiState, run.state as PiState, input.fromPeriod, input.decisions as never);

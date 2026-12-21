@@ -6,8 +6,12 @@
  * replay verification and resumed sessions would drift.
  */
 import { describe, expect, it } from 'vitest';
-import { CATALOGUE, initState, stepState, defaultsFor } from '@/engine/registry';
+import { initState, stepState, defaultsFor, instructorEvents } from '@/engine/registry';
 import { hashValue } from '@/server/hash';
+import { CAPSTONE_SCENARIOS } from '@/engine/capstone/scenarios';
+import { CATALOGUE as BROWSER_CATALOGUE } from '@/engine/registry';
+
+const CATALOGUE = [...BROWSER_CATALOGUE, ...CAPSTONE_SCENARIOS.map((s) => ({ lab: 'capstone' as const, meta: s.meta, config: s.config }))];
 
 /** Emulate jsonb: JSON round trip with keys re-ordered the way jsonb stores them. */
 function jsonbRoundTrip<T>(v: T): T {
@@ -30,7 +34,7 @@ describe('state survives jsonb persistence without changing outcomes', () => {
         let mem = initState(entry.lab, entry.config, opts);
         let db = jsonbRoundTrip(mem);
         expect(hashValue(db)).toBe(hashValue(mem));
-        const injectable = entry.config.events.find((e) => e.kind === 'instructor')?.id;
+        const injectable = instructorEvents(entry.lab, entry.config)[0]?.id;
         while (mem.status === 'active') {
           const d = defaultsFor(entry.lab, entry.config, mem);
           const inject = injectable && mem.period === 2 ? [injectable] : [];

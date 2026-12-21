@@ -178,6 +178,49 @@ describe.skipIf(!safe)('platform (database)', () => {
     });
   });
 
+  describe('PRAXIS CAPSTONE', () => {
+    it('persists the campaign, keeps hidden truths on the server, verifies replay and reveals at debrief', async () => {
+      const { actor } = await newUser('Ines');
+      const { id } = await runs.createRun(actor, { scenarioKey: 'capstone-kestrel', difficulty: 'intermediate', seed: 21 });
+      let r = await runs.getRun(actor, id);
+      expect(r.run.lab).toBe('capstone');
+      // Neither the seed nor facilitator notes reach a participant during play.
+      expect(r.run.seed).toBeNull();
+      expect(JSON.stringify(r.view)).not.toContain('"seed"');
+      expect(r.meta.instructorNotes).toEqual([]);
+      const first = r.draft as { board: { posture: string | null; propose: string[] }; intelligence: { investigate: string[] } };
+      first.board.posture = 'cost';
+      first.board.propose = ['erp', 'academy'];
+      r = await runs.submitPeriod(actor, id, { period: 1, decisions: first, register: [], idempotencyKey: 'c1' });
+      // Investigate the first project report next quarter (an audit).
+      const view = r.view as { intel: { id: string; cost: number; related?: { projectId?: string } }[]; projects: unknown[] };
+      const report = view.intel.find((i) => i.related?.projectId);
+      expect(report).toBeTruthy();
+      const second = r.draft as typeof first;
+      second.intelligence.investigate = [report!.id];
+      r = await runs.submitPeriod(actor, id, { period: 2, decisions: second, register: [], idempotencyKey: 'c2' });
+      const text = JSON.stringify(r.view);
+      for (const hidden of ['trueCost', 'trueQuarters', 'trueProgress', 'reportingBias', 'progressLog', '"finding"', 'pendingEffects']) expect(text, hidden).not.toContain(hidden);
+      const cfg = JSON.stringify(r.config);
+      for (const hidden of ['costUncertainty', 'durationUncertainty', 'strategicFit', '"finding"', 'reliability":0', '"events":[{']) expect(cfg, hidden).not.toContain(hidden);
+      // The audit revealed a finding to the participant.
+      expect(text).toContain('Independent audit');
+      // Previews and counterfactuals are honestly unavailable in the capstone.
+      await expect(runs.previewRun(actor, id, r.draft)).rejects.toThrow(/not yet available/);
+      for (let p = 3; p <= r.run.totalPeriods && r.run.status === 'active'; p++) r = await runs.submitPeriod(actor, id, { period: p, decisions: r.draft, register: [], idempotencyKey: `c${p}` });
+      expect(r.run.status).not.toBe('active');
+      const v = await runs.verifyRun(actor, id);
+      expect(v.ok).toBe(true);
+      const d = await runs.debrief(actor, id);
+      expect(d.lab).toBe('capstone');
+      const dd = d as unknown as { programmes: { name: string; trueCost: number }[]; intelligence: { investigated: number } };
+      expect(dd.programmes.length).toBe(2);
+      expect(dd.programmes[0].trueCost).toBeGreaterThan(0);
+      expect(dd.intelligence.investigated).toBe(1);
+      await expect(runs.counterfactual(actor, id, { fromPeriod: 1, decisions: {} })).rejects.toThrow(/not yet available/);
+    });
+  });
+
   describe('institutions, cohorts and tenancy', () => {
     it('runs a cohort end to end with isolation between institutions', async () => {
       const fac = await newUser('Gita');

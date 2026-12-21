@@ -12,6 +12,10 @@ import { assessCore } from './core/assessment';
 import { attributePeriod, luckAnalysis, replayCore, type Attribution, type LuckAnalysis } from './core/analysis';
 import { assessPi, type PiAssessment } from './pi/assessment';
 import { piOutcome } from './pi/model';
+import { buildCapstoneDebrief, type CapstoneDebrief } from './capstone/debrief';
+import type { CapstoneConfig, CapstoneState } from './capstone/types';
+
+export type { CapstoneDebrief };
 
 export interface CoreDebrief {
   lab: 'core';
@@ -28,10 +32,10 @@ export interface PiDebrief {
   outcome: PiOutcome;
 }
 
-export type Debrief = CoreDebrief | PiDebrief;
+export type Debrief = CoreDebrief | PiDebrief | CapstoneDebrief;
 
 export function buildDebrief(
-  lab: 'core' | 'pi',
+  lab: 'core' | 'pi' | 'capstone',
   config: unknown,
   rubric: Rubric,
   initial: unknown,
@@ -40,6 +44,9 @@ export function buildDebrief(
   cachedAssessment?: unknown,
   opts: { luckReplicates?: number; evaluations?: number } = {},
 ): Debrief {
+  if (lab === 'capstone') {
+    return buildCapstoneDebrief(config as CapstoneConfig, rubric, initial as CapstoneState, state as CapstoneState, register, cachedAssessment);
+  }
   if (lab === 'core') {
     const c = config as CoreConfig;
     const i = initial as CoreState;

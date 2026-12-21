@@ -12,7 +12,8 @@ import { audit } from './audit';
 import { hasOrgRole, loadActor, type Actor } from './auth';
 import { ensureLibraryVersion, getScenarioVersion } from './scenarios';
 import { headline, loadRun, type RunRow } from './runs';
-import { instructorEvents, type AnyState, type LabKey } from '@/engine/registry';
+import { instructorEvents, assertNever, type AnyState, type LabKey } from '@/engine/registry';
+import type { CapstoneState } from '@/engine/capstone/types';
 import type { Difficulty } from '@/engine/kernel/types';
 import type { PiState } from '@/engine/pi/types';
 import type { CoreState } from '@/engine/core/types';
@@ -184,13 +185,23 @@ export async function createAssignment(
 
 function monitorLine(lab: LabKey, state: AnyState) {
   const base = headline(lab, state);
-  if (lab === 'pi') {
-    const s = state as PiState;
-    const last = s.history.at(-1);
-    return { ...base, trueStatus: last?.trueStatus ?? null, credibilityDebt: Math.round(s.credibilityDebt * 10) / 10 };
+  switch (lab) {
+    case 'pi': {
+      const s = state as PiState;
+      const last = s.history.at(-1);
+      return { ...base, trueStatus: last?.trueStatus ?? null, credibilityDebt: Math.round(s.credibilityDebt * 10) / 10 };
+    }
+    case 'core': {
+      const s = state as CoreState;
+      return { ...base, alerts: s.history.at(-1)?.traces.filter((t) => t.severity === 'critical').length ?? 0 };
+    }
+    case 'capstone': {
+      const s = state as CapstoneState;
+      return { ...base, alerts: s.core.history.at(-1)?.traces.filter((t) => t.severity === 'critical').length ?? 0 };
+    }
+    default:
+      return assertNever(lab, 'lab');
   }
-  const s = state as CoreState;
-  return { ...base, alerts: s.history.at(-1)?.traces.filter((t) => t.severity === 'critical').length ?? 0 };
 }
 
 export async function cohortDetail(actor: Actor, cohortId: string) {
@@ -216,7 +227,7 @@ export async function cohortDetail(actor: Actor, cohortId: string) {
     ),
   ]);
   const eventsByAssignment: Record<string, ReturnType<typeof instructorEvents>> = {};
-  for (const a of assignments) eventsByAssignment[a.id] = instructorEvents((await getScenarioVersion(a.scenario_version_id)).config);
+  for (const a of assignments) eventsByAssignment[a.id] = instructorEvents(a.lab as LabKey, (await getScenarioVersion(a.scenario_version_id)).config);
   const nameOf = (uid: string) => members.find((m) => m.user_id === uid)?.full_name ?? 'Participant';
   return {
     cohort,
@@ -252,7 +263,7 @@ export async function injectEvent(actor: Actor, input: { runId?: string; assignm
   let applied = 0;
   for (const t of targets) {
     const version = await getScenarioVersion(t.scenario_version_id);
-    if (!instructorEvents(version.config).some((e) => e.id === input.eventId)) throw badRequest('That event is not available for this scenario.');
+    if (!instructorEvents(version.lab, version.config).some((e) => e.id === input.eventId)) throw badRequest('That event is not available for this scenario.');
     await tx(async (c) => {
       // Lock the run so the injection lands in a well-defined period.
       const locked = await one<{ current_period: number; status: string }>('select current_period, status from sim_sessions where id = $1 for update', [t.id], c);

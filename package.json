@@ -20,7 +20,8 @@
     "db:migrate": "node scripts/migrate.mjs",
     "db:setup": "node scripts/migrate.mjs",
     "db:local": "bash scripts/local-postgres.sh",
-    "bench": "./scripts/run-ts.sh scripts/bench.ts"
+    "bench": "./scripts/run-ts.sh scripts/bench.ts",
+    "check:bundle": "node scripts/check-client-bundle.mjs"
   },
   "dependencies": {
     "@fontsource-variable/fraunces": "5.3.2",

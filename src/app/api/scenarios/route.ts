@@ -1,5 +1,6 @@
+import { FULL_CATALOGUE } from '@/server/catalogue';
 import { route, json } from '@/server/http';
-import { CATALOGUE } from '@/engine/registry';
 
-/** Public scenario catalogue (metadata only; configurations stay server-side). */
-export const GET = route(async () => json({ scenarios: CATALOGUE.map((e) => ({ ...e.meta, lab: e.lab })) }));
+
+/** Public scenario catalogue (metadata only; configurations and facilitator notes stay server-side). */
+export const GET = route(async () => json({ scenarios: FULL_CATALOGUE.map(({ meta: { instructorNotes: _n, ...meta }, lab }) => ({ ...meta, lab })) }));

@@ -3,6 +3,8 @@ import type { CoreParticipantView, PiParticipantView, CorePublicConfig, PiPublic
 import type { CoreDecisions } from '@/engine/core/types';
 import type { PiDecisions } from '@/engine/pi/types';
 import type { PreviewResult } from '@/engine/core/analysis';
+import type { CapstoneParticipantView, CapstonePublicConfig } from '@/engine/capstone/views';
+import type { CapstoneDecisions } from '@/engine/capstone/types';
 import type { ScheduleRiskResult } from '@/engine/pi/cpm';
 
 export interface RegisterDraft {
@@ -18,13 +20,14 @@ export interface RegisterDraft {
 
 export interface RunSummary {
   id: string;
-  lab: 'core' | 'pi';
+  lab: 'core' | 'pi' | 'capstone';
   title: string;
   difficulty: string;
   status: string;
   currentPeriod: number;
   totalPeriods: number;
-  seed: number;
+  /** Withheld (null) from capstone participants while the run is active. */
+  seed: number | null;
   engineVersion: string;
   isPractice: boolean;
   assignmentId: string | null;
@@ -51,7 +54,12 @@ export interface PiWorkspaceData extends Base {
   view: PiParticipantView;
   draft: PiDecisions;
 }
-export type WorkspaceData = CoreWorkspaceData | PiWorkspaceData;
+export interface CapstoneWorkspaceData extends Base {
+  config: CapstonePublicConfig;
+  view: CapstoneParticipantView;
+  draft: CapstoneDecisions;
+}
+export type WorkspaceData = CoreWorkspaceData | PiWorkspaceData | CapstoneWorkspaceData;
 
 export type PreviewResponse = { lab: 'core'; preview: PreviewResult } | { lab: 'pi'; scheduleRisk: ScheduleRiskResult };
 

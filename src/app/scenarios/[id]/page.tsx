@@ -1,7 +1,8 @@
+import { findAnyScenario } from '@/server/catalogue';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { findScenario } from '@/engine/registry';
+import { LAB_LABEL, demoAllowed } from '@/engine/registry';
 import { currentActor } from '@/server/actor';
 import { LabHero } from '@/components/LabHero';
 import { posterFor } from '@/lib/media';
@@ -11,21 +12,21 @@ import { DIFFICULTY_LABEL } from '@/lib/format';
 export const dynamic = 'force-dynamic';
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
-  const e = findScenario((await params).id);
+  const e = findAnyScenario((await params).id);
   return { title: e ? e.meta.title : 'Scenario' };
 }
 
 export default async function ScenarioPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const e = findScenario(id);
+  const e = findAnyScenario(id);
   if (!e) notFound();
   const actor = await currentActor();
   const facilitator = Boolean(actor?.memberships.some((m) => !m.isPersonal && (m.role === 'facilitator' || m.role === 'admin')));
   const m = e.meta;
   return (
     <>
-      <LabHero lab={e.lab} video={m.visual.image} poster={posterFor(m.visual.image)} kicker={`PRAXIS ${e.lab === 'core' ? 'CORE' : 'PI'} · ${m.industry}`} title={m.title} lede={m.subtitle}>
-        <StartRun scenarioKey={m.id} defaultDifficulty={m.defaultDifficulty} signedIn={Boolean(actor)} />
+      <LabHero lab={e.lab} video={m.visual.image} poster={posterFor(m.visual.image)} kicker={`PRAXIS ${LAB_LABEL[e.lab]} · ${m.industry}`} title={m.title} lede={m.subtitle}>
+        <StartRun scenarioKey={m.id} defaultDifficulty={m.defaultDifficulty} signedIn={Boolean(actor)} demo={demoAllowed(e)} />
       </LabHero>
       <div className="wrap" style={{ paddingTop: 48, paddingBottom: 80 }}>
         <div className="grid-2" style={{ alignItems: 'start' }}>

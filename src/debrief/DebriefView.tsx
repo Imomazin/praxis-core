@@ -22,7 +22,7 @@ export type DebriefData = {
   state: CoreState | PiState;
   register: RegisterEntry[];
   counterfactuals: { id: string; from_period: number; result: unknown; created_at: string }[];
-} & Debrief;
+} & (CoreDebrief | PiDebrief);
 
 export type CounterfactualRunner = (fromPeriod: number, decisions: unknown) => Promise<unknown>;
 
