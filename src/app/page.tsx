@@ -56,6 +56,11 @@ export default function Home() {
                           Enter the laboratory
                         </Link>
                       </>
+                    ) : l.status === 'practice' && l.href ? (
+                      <>
+                        <span className="tag tag-warn">Formative practice · 3 scenarios</span>
+                        <Link className="btn btn-sm btn-lab" href={l.href}>Enter the laboratory</Link>
+                      </>
                     ) : (
                       <span className="tag">In development</span>
                     )}
