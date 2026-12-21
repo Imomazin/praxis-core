@@ -36,7 +36,7 @@ export default async function PiLab() {
             Try it now (demonstration)
           </Link>
           <Link className="btn btn-lg" href="#scenarios">
-            See the scenario
+            See the scenarios
           </Link>
         </div>
       </LabHero>
