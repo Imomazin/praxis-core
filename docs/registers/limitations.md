@@ -13,3 +13,5 @@
   - The repository appears linked to two Vercel projects (one named `lumina-simulation-core`). This must be resolved before any deployment, so that Lumina ONE is not affected.
 - **Neon:** the production branch has not been migrated.
 - **Not yet measured:** Core Web Vitals and manual screen-reader testing.
+
+- **OPERATIONS:** The standalone formative lab is not yet included in the persistent registry, cohorts, team editing or assessment. All three illustrative scenarios share a single-product assembly model. No age-dependent backlogs, food expiry, multi-product BOM, revenue accounting or validated lifecycle carbon inventory. Export the JSON before leaving the page.
