@@ -8,7 +8,7 @@
 | CORE engine: demand, competitors, operations, supply, people, innovation, finance | Built | `tests/engine/core.test.ts` (accounting identities every period) |
 | CORE scenarios: Kestrel, Halden, Ledgerline, Adebayo | Built | Scenario inventory; all four run to completion in tests |
 | PI engine: CPM, EVM, signals, assumption tests, threats, stakeholders, governance, benefits | Built (vertical slice) | `tests/engine/pi.test.ts` |
-| PI scenario: Northbridge Health | Built | As above |
+| PI scenarios: Northbridge Health and Estuary Gateway Logistics | Built | `tests/engine/pi.test.ts`, `tests/engine/estuary.test.ts`; Estuary adds infrastructure and investment-case uncertainty |
 | Difficulty profiles that change mechanics | Built | ADR 0005; API test for preview withholding |
 | Monte Carlo previews (CORE: 120 worlds; PI: 400 schedules) | Built | Browser journeys |
 | Replay with hash verification | Built | `tests/engine/persistence.test.ts`, `/api/runs/:id/verify` |
