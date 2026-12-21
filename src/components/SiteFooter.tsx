@@ -21,6 +21,7 @@ export function SiteFooter() {
             <ul>
               <li><Link href="/labs/core">PRAXIS CORE</Link></li>
               <li><Link href="/labs/pi">PRAXIS PI</Link></li>
+              <li><Link href="/labs/operations">PRAXIS OPERATIONS</Link></li>
               <li><Link href="/status#labs">Laboratories in development</Link></li>
             </ul>
           </div>
