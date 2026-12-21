@@ -18,7 +18,7 @@ const TAG: Record<S, { cls: string; text: string }> = {
 const FEATURES: { area: string; status: S; note: string }[] = [
   { area: 'Simulation kernel', status: 'implemented', note: 'Named random streams, event system, double-entry ledger and difficulty profiles, with automated tests for determinism and accounting identities.' },
   { area: 'PRAXIS CORE engine', status: 'implemented', note: 'Three business archetypes, four scenarios, attribution, counterfactuals, Monte Carlo previews and luck analysis.' },
-  { area: 'PRAXIS PI engine', status: 'implemented', note: 'Critical path, earned value, hidden true progress, signals, assumptions, stakeholders, governance, benefits and assessment. One scenario.' },
+  { area: 'PRAXIS PI engine', status: 'implemented', note: 'Critical path, earned value, hidden true progress, signals, assumptions, stakeholders, governance, benefits and assessment. Two scenarios: healthcare and freight infrastructure.' },
   { area: 'PRAXIS OPERATIONS engine', status: 'partial', note: 'Three standalone formative scenarios, supply and inventory flow, quality, capacity, costs, emissions, replay and paired policy experiments. Not yet connected to institutional sessions or assessment.' },
   { area: 'Persistence and replay', status: 'implemented', note: 'Server-side state with immutable per-period snapshots, idempotent submissions, optimistic concurrency and hash-verified replay.' },
   { area: 'Accounts and tenancy', status: 'implemented', note: 'Email and password accounts, personal and teaching workspaces, roles, cohort isolation and an append-only audit log.' },
