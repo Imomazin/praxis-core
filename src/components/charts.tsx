@@ -51,9 +51,12 @@ function niceTicks(min: number, max: number, count = 4): number[] {
   const mag = 10 ** Math.floor(Math.log10(step0));
   const norm = step0 / mag;
   const step = (norm >= 5 ? 10 : norm >= 2 ? 5 : norm >= 1 ? 2 : 1) * mag;
-  const start = Math.floor(min / step) * step;
+  const first = Math.floor(min / step);
+  const last = Math.ceil(max / step);
   const ticks: number[] = [];
-  for (let v = start; v <= max + step * 0.5; v += step) ticks.push(Math.round(v / step) * step);
+  // Always include the outer ticks. The former half-step loop could omit
+  // the upper bound, plotting the largest observation outside the chart.
+  for (let i = first; i <= last; i++) ticks.push(i * step);
   return ticks;
 }
 
