@@ -1,0 +1,28 @@
+# Testing register
+
+| Suite | Command | Last result |
+| --- | --- | --- |
+| Engine: kernel, CORE, PI, persistence/replay | `npm run test:engine` | 103 passed |
+| Platform against Postgres: auth, tenancy, cohorts, runs, idempotency, concurrency, audit, export, preview rules | `npm run test:api` | 10 passed |
+| Type check | `npm run typecheck` | Clean |
+| Production build | `npm run build` | Succeeds |
+| Browser journeys with axe (WCAG 2.0, 2.1 and 2.2 A/AA rules) | `npm run e2e` | 4 of 4 journeys passed; 18 page states scanned with 0 violations; 0 console errors. See `docs/evidence/e2e-report.json` |
+
+## What the browser journeys cover
+
+1. **Public pages.** Every page loads; every internal link on the homepage resolves; the header never clips its navigation from 768 to 1920 px; there is no horizontal overflow at 390 px; the homepage engine preview runs.
+2. **CORE demonstration.** Write reasoning, run a preview, commit all 8 quarters, open every debrief tab, run a counterfactual with a changed price, and find the register entry.
+3. **PI demonstration.** Test an assumption, run schedule risk, investigate a signal, file an amber report, play to the end and open the debrief.
+4. **Cohort journey.** Steps:
+   - The facilitator registers and creates a workspace, a cohort and a PI assignment.
+   - The participant registers, joins with the code, starts the assignment and commits a period.
+   - After a reload, the state is still there.
+   - The facilitator sees the run, injects a cyber alert, exports the CSV and opens the instructor lens.
+   - The participant cannot open the facilitator page (404).
+   - The injected event fires in the participant's next period.
+
+## Not yet measured
+
+- Core Web Vitals (LCP, INP, CLS) on real hosting.
+- Screen-reader walkthroughs with NVDA or VoiceOver. Automated axe scans do not replace these.
+- Load testing.

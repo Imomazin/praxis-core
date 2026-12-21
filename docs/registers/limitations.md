@@ -1,0 +1,15 @@
+# Known limitations
+
+- **PI forecasts** assume the planned team sizes. Staffing changes shift true progress but not the participant-facing forecast.
+- **PI governance evaluation** in the debrief values each call against the true state at that moment. This is a deliberate hindsight lens, and the debrief says so.
+- **Calibration** of scenario parameters is plausibility-based. The scenarios have not been validated against empirical data or with pilot cohorts.
+- **Teams** share one run. Role-restricted editing is not built.
+- **Research mode** (consented export, anonymisation) is not built.
+- **Accounts:** there is no password reset, email verification or account deletion.
+- **Demonstrations** expose scenario configs in the browser (security S-07).
+- **Release tagging:** a baseline tag push for the pre-redevelopment state was refused by the git proxy. The legacy state remains identifiable at commit 72fada1.
+- **Deployment:**
+  - Not verified. The deployed hosts and the `ambidexters.com` domains were not reachable from the build environment.
+  - The repository appears linked to two Vercel projects (one named `lumina-simulation-core`). This must be resolved before any deployment, so that Lumina ONE is not affected.
+- **Neon:** the production branch has not been migrated.
+- **Not yet measured:** Core Web Vitals and manual screen-reader testing.
