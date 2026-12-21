@@ -27,15 +27,13 @@ import {
   type AnyState,
   type LabKey,
 } from '@/engine/registry';
-import type { Difficulty } from '@/engine/kernel/types';
+import { DIFFICULTY_PROFILES, type Difficulty } from '@/engine/kernel/types';
 import type { RegisterEntry } from '@/engine/assessment';
 import type { CoreConfig, CoreDecisions, CoreState } from '@/engine/core/types';
 import type { PiConfig, PiState } from '@/engine/pi/types';
-import { previewDecisions, runCounterfactual, luckAnalysis, attributePeriod, replayCore } from '@/engine/core/analysis';
-import { assessCore } from '@/engine/core/assessment';
+import { previewDecisions, runCounterfactual } from '@/engine/core/analysis';
+import { buildDebrief } from '@/engine/debrief';
 import { piScheduleRisk, runPiCounterfactual, progressGap } from '@/engine/pi/analysis';
-import { assessPi } from '@/engine/pi/assessment';
-import { piOutcome } from '@/engine/pi/model';
 import { cloneState } from '@/engine/kernel/math';
 
 export interface RunRow {
@@ -269,7 +267,7 @@ function instructorLens(lab: LabKey, config: unknown, state: AnyState) {
       trueFinishWeek: last?.forecast.trueFinishWeek ?? null,
       progressGap: progressGap(config as PiConfig, s),
       credibilityDebt: s.credibilityDebt,
-      threats: Object.values(s.threats).map((t) => ({ id: t.id, level: t.level, identified: t.identified, materialised: t.materialised })),
+      threats: Object.values(s.threats).map((t) => ({ id: t.id, name: (config as PiConfig).threats.find((c) => c.id === t.id)?.name ?? t.id, level: t.level, identified: t.identified, materialised: t.materialised })),
     };
   }
   const s = state as CoreState;
@@ -368,6 +366,8 @@ export async function previewRun(actor: Actor, runId: string, draft: unknown) {
   if (run.status !== 'active') throw conflict('This run has finished.');
   const version = await getScenarioVersion(run.scenario_version_id);
   if (run.lab === 'core') {
+    // Difficulty changes mechanics: at some levels decisions must be made without a preview.
+    if (!DIFFICULTY_PROFILES[run.difficulty].previewAllowed) throw forbidden('Decision previews are not available at this difficulty.');
     return { lab: 'core' as const, preview: previewDecisions(version.config as CoreConfig, run.state as CoreState, draft as CoreDecisions, 120) };
   }
   // PI: schedule risk analysis on the participant's (reported) view of progress.
@@ -395,20 +395,8 @@ export async function debrief(actor: Actor, runId: string) {
   const register = await registerFor(run.id);
   const cached = await one<{ result: unknown }>('select result from sim_assessments where session_id = $1 and engine_version = $2 order by created_at desc limit 1', [run.id, run.engine_version]);
 
-  let assessment: unknown = cached?.result;
-  let extras: Record<string, unknown> = {};
-  if (run.lab === 'core') {
-    const config = version.config as CoreConfig;
-    const state = run.state as CoreState;
-    if (!assessment) assessment = assessCore(config, version.meta.rubric, initial as CoreState, state, register);
-    const attribution = state.history.map((rec, i) => attributePeriod(config, replayCore(config, initial as CoreState, state.history, i), rec));
-    extras = { attribution, luck: luckAnalysis(config, initial as CoreState, state, 40) };
-  } else {
-    const config = version.config as PiConfig;
-    const state = run.state as PiState;
-    if (!assessment) assessment = assessPi(config, version.meta.rubric, initial as PiState, state, register, { evaluations: 12, luckReplicates: 30 });
-    extras = { outcome: piOutcome(config, state) };
-  }
+  const result = buildDebrief(run.lab, version.config, version.meta.rubric, initial, run.state, register, cached?.result);
+  const assessment = result.assessment;
   if (!cached) {
     await q('insert into sim_assessments (organisation_id, session_id, rubric_id, engine_version, result) values ($1,$2,$3,$4,$5)', [
       run.organisation_id,
@@ -419,7 +407,8 @@ export async function debrief(actor: Actor, runId: string) {
     ]);
   }
   const counterfactuals = await q('select id, from_period, alternative, result, created_at from sim_counterfactuals where session_id = $1 order by created_at desc limit 10', [run.id]);
-  return { run: summary(run), access, meta: version.meta, config: version.config, state: run.state, register, assessment, counterfactuals, ...extras };
+  // The run has ended: the full configuration and state are revealed deliberately.
+  return { run: summary(run), access, meta: version.meta, config: version.config, state: run.state, register, counterfactuals, ...result };
 }
 
 export async function counterfactual(actor: Actor, runId: string, input: { fromPeriod: number; decisions: unknown }) {

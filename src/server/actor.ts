@@ -8,8 +8,10 @@ import { databaseConfigured } from './db';
 import { forbidden, unauthorised } from './errors';
 
 export async function currentActor(): Promise<Actor | null> {
-  if (!databaseConfigured()) return null;
+  // Read the request cookie first so every page that shows identity renders per request,
+  // whether or not a database was configured at build time.
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
+  if (!databaseConfigured() || !token) return null;
   try {
     return await actorFromToken(token);
   } catch (e) {

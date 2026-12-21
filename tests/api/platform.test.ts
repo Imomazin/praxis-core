@@ -136,6 +136,16 @@ describe.skipIf(!safe)('platform (database)', () => {
       expect(rejected.reason).toMatchObject({ status: 409 });
     });
 
+    it('withholds decision previews where the difficulty profile disallows them', async () => {
+      const { actor } = await newUser('Fay');
+      const exec = await runs.createRun(actor, { scenarioKey: 'core-kestrel', seed: 11, difficulty: 'executive' });
+      const r = await runs.getRun(actor, exec.id);
+      await expect(runs.previewRun(actor, exec.id, r.draft)).rejects.toMatchObject({ status: 403 });
+      const easy = await runs.createRun(actor, { scenarioKey: 'core-kestrel', seed: 11, difficulty: 'foundation' });
+      const p = (await runs.previewRun(actor, easy.id, (await runs.getRun(actor, easy.id)).draft)) as { lab: string; preview: { replicates: number } };
+      expect(p.preview.replicates).toBe(120);
+    });
+
     it('detects draft edit conflicts with optimistic concurrency', async () => {
       const { actor } = await newUser('Eli');
       const { id } = await runs.createRun(actor, { scenarioKey: 'core-ledgerline', seed: 9 });
@@ -223,6 +233,10 @@ describe.skipIf(!safe)('platform (database)', () => {
       const csv = await cohorts.exportCohortCsv(facActor, cohort.id);
       expect(csv.split('\n')[0]).toContain('participant_or_team');
       expect(csv).toContain('Hal');
+      // Numbers stay numeric (negatives included); text that a spreadsheet would run as a formula is neutralised.
+      expect(cohorts.csvCell(-0.5)).toBe('-0.5');
+      expect(cohorts.csvCell('=HYPERLINK("x")')).toBe('"\'=HYPERLINK(""x"")"');
+      expect(cohorts.csvCell('-1+1')).toBe('"\'-1+1"');
 
       const list = await cohorts.listCohorts(partActor);
       expect(list.participating[0].assignments[0].run_id).toBe(runId);

@@ -12,6 +12,8 @@
 import type { CoreConfig, CoreState, PeriodRecord } from './core/types';
 import type { PiConfig, PiPeriodRecord, PiState } from './pi/types';
 import type { EventState } from './kernel/events';
+import { DIFFICULTY_PROFILES } from './kernel/types';
+import { availableActions, currentNetwork } from './pi/model';
 
 const r1 = (v: number) => Math.round(v * 10) / 10;
 const r2 = (v: number) => Math.round(v * 100) / 100;
@@ -196,6 +198,11 @@ export function piParticipantView(config: PiConfig, s: PiState) {
     events: publicEvents(s.events, config.events),
     lastDecisions: s.lastDecisions,
     lastMetrics: {},
+    /** Governance actions open this period (with reasons when closed). */
+    actions: availableActions(config, s),
+    attentionPoints: DIFFICULTY_PROFILES[s.difficulty].attentionPoints,
+    /** Forward schedule on the reported basis: what the team's own numbers imply. */
+    network: s.status === 'active' ? currentNetwork(config, s, 'reported').cpm : null,
     history: s.history.map((h) => piRecordView(config, h)),
     view: 'participant' as const,
   };

@@ -87,3 +87,23 @@ export function finaliseAssessment(
     caveats,
   };
 }
+
+export type Quadrant = 'sound-and-successful' | 'sound-but-unlucky' | 'fortunate' | 'needs-development' | 'insufficient-evidence';
+
+/**
+ * Separate process quality from outcome quality using the rubric's own
+ * dimension bases: process and reasoning dimensions against outcome
+ * dimensions. Thresholds match the PI laboratory (60 for process, 55 for
+ * outcome) so the quadrant means the same thing in every laboratory.
+ */
+export function qualityQuadrant(dimensions: DimensionScore[], processBases: string[] = ['process', 'reasoning']): { decisionQuality: number | null; outcomeQuality: number | null; quadrant: Quadrant } {
+  const wavg = (ds: DimensionScore[]) => {
+    const s = ds.filter((d) => d.score !== null);
+    const w = s.reduce((a, d) => a + d.weight, 0);
+    return w > 0 ? Math.round(s.reduce((a, d) => a + d.weight * (d.score as number), 0) / w) : null;
+  };
+  const dq = wavg(dimensions.filter((d) => processBases.includes(d.basis)));
+  const oq = wavg(dimensions.filter((d) => d.basis === 'outcome'));
+  const quadrant: Quadrant = dq === null || oq === null ? 'insufficient-evidence' : dq >= 60 ? (oq >= 55 ? 'sound-and-successful' : 'sound-but-unlucky') : oq >= 55 ? 'fortunate' : 'needs-development';
+  return { decisionQuality: dq, outcomeQuality: oq, quadrant };
+}
