@@ -21,12 +21,25 @@ import { initPiState, stepPi, defaultPiDecisions, sanitisePiDecisions } from './
 import { initCapstoneState, stepCapstone, defaultCapstoneDecisions, sanitiseCapstoneDecisions, CAPSTONE_ENGINE_VERSION } from './capstone/model';
 import { coreParticipantView, piParticipantView, corePublicConfig, piPublicConfig } from './views';
 import { capstoneParticipantView, capstonePublicConfig } from './capstone/views';
+import type { OperationsDecision } from './operations/model';
+import {
+  initOperationsLab,
+  stepOperationsLab,
+  sanitiseOperationsLab,
+  defaultOperationsLab,
+  operationsParticipantView,
+  operationsPublicConfig,
+  OPERATIONS_LAB_VERSION,
+  type OperationsLabConfig,
+  type OperationsLabState,
+} from './operations/lab';
+import { OPERATIONS_LAB_SCENARIOS } from './operations/scenarios';
 
 import { LAB_KEYS, LAB_LABEL, LAB_NAME, LAB_TAGLINE, assertNever, isLabKey, type LabKey } from './labs';
 export { LAB_KEYS, LAB_LABEL, LAB_NAME, LAB_TAGLINE, assertNever, isLabKey, type LabKey };
-export type AnyConfig = CoreConfig | PiConfig | CapstoneConfig;
-export type AnyState = CoreState | PiState | CapstoneState;
-export type AnyDecisions = CoreDecisions | PiDecisions | CapstoneDecisions;
+export type AnyConfig = CoreConfig | PiConfig | CapstoneConfig | OperationsLabConfig;
+export type AnyState = CoreState | PiState | CapstoneState | OperationsLabState;
+export type AnyDecisions = CoreDecisions | PiDecisions | CapstoneDecisions | OperationsDecision;
 
 type InitOpts = { scenarioId: string; scenarioVersion: number; seed: number; difficulty: Difficulty };
 type PublicEvent = Pick<EventDefinition, 'id' | 'title' | 'description' | 'tone'>;
@@ -104,10 +117,28 @@ const CAPSTONE: LabEngine<CapstoneConfig, CapstoneState, CapstoneDecisions> = {
   instructorEvents: (c) => fromEvents(c.enterprise.events),
 };
 
+const OPERATIONS: LabEngine<OperationsLabConfig, OperationsLabState, OperationsDecision> = {
+  key: 'operations',
+  name: 'PRAXIS OPERATIONS',
+  short: 'OPERATIONS',
+  tagline: 'operations and supply chain',
+  engineVersion: OPERATIONS_LAB_VERSION,
+  // Saved runs use the server; the unsaved formative version is /labs/operations.
+  browserDemo: false,
+  init: initOperationsLab,
+  step: (c, s, d, inj) => stepOperationsLab(c, s, d, inj),
+  sanitise: (c, _s, d) => sanitiseOperationsLab(c, d),
+  defaults: (c) => defaultOperationsLab(c),
+  participantView: operationsParticipantView,
+  publicConfig: operationsPublicConfig,
+  instructorEvents: (c) => c.events.map((e) => ({ id: e.id, title: e.title, description: e.description, tone: e.tone })),
+};
+
 export const LAB_ENGINES: { [K in LabKey]: LabEngine<never, never, unknown> } = {
   core: CORE as unknown as LabEngine<never, never, unknown>,
   pi: PI as unknown as LabEngine<never, never, unknown>,
   capstone: CAPSTONE as unknown as LabEngine<never, never, unknown>,
+  operations: OPERATIONS as unknown as LabEngine<never, never, unknown>,
 };
 
 /** Engine for a lab, or an error for an unknown key (never a silent fallback). */
@@ -132,6 +163,7 @@ export interface CatalogueEntry {
 export const CATALOGUE: CatalogueEntry[] = [
   ...CORE_SCENARIOS.map((s) => ({ lab: 'core' as const, meta: s.meta, config: s.config })),
   ...PI_SCENARIOS.map((s) => ({ lab: 'pi' as const, meta: s.meta, config: s.config })),
+  ...OPERATIONS_LAB_SCENARIOS.map((s) => ({ lab: 'operations' as const, meta: s.meta, config: s.config })),
 ];
 
 export function findScenario(id: string): CatalogueEntry | undefined {
@@ -147,6 +179,7 @@ export const LAB_ENGINE_VERSION: Record<LabKey, string> = {
   core: CORE.engineVersion,
   pi: PI.engineVersion,
   capstone: CAPSTONE.engineVersion,
+  operations: OPERATIONS.engineVersion,
 };
 
 export function initState(lab: LabKey, config: AnyConfig, opts: InitOpts): AnyState {

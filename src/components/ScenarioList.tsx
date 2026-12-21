@@ -22,7 +22,7 @@ export function ScenarioList({ entries, signedIn }: { entries: CatalogueEntry[];
               <p className="ink2">{e.meta.subtitle}</p>
             </div>
             <p className="small">{e.meta.summary}</p>
-            <StartRun scenarioKey={e.meta.id} defaultDifficulty={e.meta.defaultDifficulty} signedIn={signedIn} demo={demoAllowed(e)} />
+            <StartRun scenarioKey={e.meta.id} defaultDifficulty={e.meta.defaultDifficulty} signedIn={signedIn} demo={demoAllowed(e)} lab={e.lab} />
           </div>
         </li>
       ))}

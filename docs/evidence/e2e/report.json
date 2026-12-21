@@ -1,26 +1,26 @@
 {
   "base": "http://localhost:3100",
-  "startedAt": "2026-12-21T23:26:40.811Z",
+  "startedAt": "2026-12-21T23:39:50.888Z",
   "journeys": [
     {
       "name": "public pages render, link and pass axe",
       "ok": true,
-      "ms": 16114
+      "ms": 16484
     },
     {
       "name": "CORE demonstration: preview, play to the end, debrief, counterfactual",
       "ok": true,
-      "ms": 7899
+      "ms": 8141
     },
     {
       "name": "PI demonstration: intelligence, governance, schedule risk and debrief",
       "ok": true,
-      "ms": 7688
+      "ms": 8217
     },
     {
       "name": "Cohort journey: facilitator and participant, with injection and export",
       "ok": true,
-      "ms": 11803
+      "ms": 11483
     }
   ],
   "axe": [
@@ -130,7 +130,7 @@
     "\"Pat Participant\",\"Northbridge Health\",\"pi\",\"active\",1,12,1,\"cpi\",1.417",
     "\"Pat Participant\",\"Northbridge Health\",\"pi\",\"active\",1,12,1,\"spi\",0.95"
   ],
-  "finishedAt": "2026-12-21T23:27:24.423Z",
+  "finishedAt": "2026-12-21T23:40:35.327Z",
   "summary": {
     "journeys": 4,
     "failed": 0,

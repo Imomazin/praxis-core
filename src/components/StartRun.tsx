@@ -6,7 +6,7 @@ import { api } from '@/workspace/api';
 import { DIFFICULTY_LABEL } from '@/lib/format';
 
 /** Starts a saved practice run (signed in) or points to the demonstration and account creation. */
-export function StartRun({ scenarioKey, defaultDifficulty, signedIn, compact = false, demo = true }: { scenarioKey: string; defaultDifficulty: string; signedIn: boolean; compact?: boolean; demo?: boolean }) {
+export function StartRun({ scenarioKey, defaultDifficulty, signedIn, compact = false, demo = true, lab }: { scenarioKey: string; defaultDifficulty: string; signedIn: boolean; compact?: boolean; demo?: boolean; lab?: string }) {
   const router = useRouter();
   const [difficulty, setDifficulty] = useState(defaultDifficulty);
   const [busy, setBusy] = useState(false);
@@ -22,7 +22,13 @@ export function StartRun({ scenarioKey, defaultDifficulty, signedIn, compact = f
             Create an account
           </Link>
         </div>
-        <p className="tiny muted">There is no browser demonstration: its hidden state (true project costs, rumour findings) is kept on the server so it never reaches your browser.</p>
+        {lab === 'operations' ? (
+          <p className="tiny muted">
+            Saved runs, cohorts and debriefs need an account. For unsaved practice with no account, use the <Link href="/labs/operations">formative Operations laboratory</Link>.
+          </p>
+        ) : (
+          <p className="tiny muted">There is no browser demonstration: its hidden state (true project costs, rumour findings) is kept on the server so it never reaches your browser.</p>
+        )}
       </div>
     );
   }

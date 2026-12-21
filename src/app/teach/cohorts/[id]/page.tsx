@@ -10,7 +10,7 @@ import { DIFFICULTY_LABEL, dateTime, money, pct } from '@/lib/format';
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = { title: 'Cohort' };
 
-type Monitor = { boardConfidence?: number; activeProjects?: number; cash?: number; netIncome?: number | null; marketShare?: number | null; alerts?: number; reportedStatus?: string | null; trueStatus?: string | null; spi?: number | null; credibilityDebt?: number };
+type Monitor = { boardConfidence?: number; activeProjects?: number; cash?: number; netIncome?: number | null; marketShare?: number | null; alerts?: number; reportedStatus?: string | null; trueStatus?: string | null; spi?: number | null; credibilityDebt?: number; service?: number; totalCost?: number; backlog?: number; carbon?: number };
 const RAG: Record<string, string> = { green: '✓ Green', amber: '! Amber', red: '✕ Red' };
 
 function monitorCells(lab: string, m: Monitor) {
@@ -18,6 +18,9 @@ function monitorCells(lab: string, m: Monitor) {
     return m.netIncome === null || m.netIncome === undefined
       ? 'Not started'
       : `Cash ${money(m.cash ?? 0)} · net income ${money(m.netIncome)} · board confidence ${Math.round((m.boardConfidence ?? 0) * 100)} · ${m.activeProjects ?? 0} live initiative(s)${m.alerts ? ` · ✕ ${m.alerts} critical alert${m.alerts === 1 ? '' : 's'}` : ''}`;
+  }
+  if (lab === 'operations') {
+    return m.service === undefined ? 'Not started' : `Service ${pct(m.service, 1)} · outlay ${money(m.totalCost ?? 0)} · backlog ${Math.round(m.backlog ?? 0)} units${m.alerts ? ` · ${m.alerts} event note(s) last week` : ''}`;
   }
   if (lab === 'core') {
     return m.netIncome === null || m.netIncome === undefined

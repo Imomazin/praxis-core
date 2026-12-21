@@ -16,7 +16,7 @@ const pp = (v: number) => (v > 0 ? '+' : '') + (v * 100).toFixed(1) + ' pp';
 type Comparison = ReturnType<typeof comparePolicies>;
 const DEFAULT_SEED = 20471;
 
-function Controls({ scenario, value, onChange, disabled }: { scenario: OperationsScenario; value: OperationsDecision; onChange: (d: OperationsDecision) => void; disabled?: boolean }) {
+export function Controls({ scenario, value, onChange, disabled }: { scenario: OperationsScenario; value: OperationsDecision; onChange: (d: OperationsDecision) => void; disabled?: boolean }) {
   const id = useId();
   const fields: { key: keyof OperationsDecision; label: string; max: number; step: number; ratio?: boolean; hint: string }[] = [
     { key: 'order', label: 'Standard purchase order', max: scenario.demand * 3, step: 1, hint: 'Units ordered now, delivered after supplier lead time.' },
@@ -36,10 +36,10 @@ function Controls({ scenario, value, onChange, disabled }: { scenario: Operation
     </div>)}
   </fieldset>;
 }
-function Metric({ title, value, detail }: { title: string; value: string; detail: string }) {
+export function Metric({ title, value, detail }: { title: string; value: string; detail: string }) {
   return <div className={styles.metric}><span>{title}</span><strong>{value}</strong><small>{detail}</small></div>;
 }
-function Flow({ scenario: s, state }: { scenario: OperationsScenario; state: OperationsState }) {
+export function Flow({ scenario: s, state }: { scenario: OperationsScenario; state: OperationsState }) {
   const last = state.history.at(-1);
   const nodes = [
     { name: 'Inbound supply', value: state.pipeline.reduce((n, p) => n + p.units, 0), unit: 'units in transit', detail: `Primary ${s.primaryLead} wk · secondary ${s.secondaryLead} wk` },

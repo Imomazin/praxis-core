@@ -26,7 +26,7 @@ export default async function ScenarioPage({ params }: { params: Promise<{ id: s
   return (
     <>
       <LabHero lab={e.lab} video={m.visual.image} poster={posterFor(m.visual.image)} kicker={`PRAXIS ${LAB_LABEL[e.lab]} · ${m.industry}`} title={m.title} lede={m.subtitle}>
-        <StartRun scenarioKey={m.id} defaultDifficulty={m.defaultDifficulty} signedIn={Boolean(actor)} demo={demoAllowed(e)} />
+        <StartRun scenarioKey={m.id} defaultDifficulty={m.defaultDifficulty} signedIn={Boolean(actor)} demo={demoAllowed(e)} lab={e.lab} />
       </LabHero>
       <div className="wrap" style={{ paddingTop: 48, paddingBottom: 80 }}>
         <div className="grid-2" style={{ alignItems: 'start' }}>

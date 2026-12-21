@@ -3,6 +3,7 @@
  * centre (monitoring, event injection, export). Every operation checks the
  * actor's role inside the owning organisation.
  */
+import type { OperationsLabState } from '@/engine/operations/lab';
 import 'server-only';
 import crypto from 'node:crypto';
 import type pg from 'pg';
@@ -198,6 +199,10 @@ function monitorLine(lab: LabKey, state: AnyState) {
     case 'capstone': {
       const s = state as CapstoneState;
       return { ...base, alerts: s.core.history.at(-1)?.traces.filter((t) => t.severity === 'critical').length ?? 0 };
+    }
+    case 'operations': {
+      const s = state as OperationsLabState;
+      return { ...base, alerts: s.history.at(-1)?.week.trace.length ?? 0 };
     }
     default:
       return assertNever(lab, 'lab');

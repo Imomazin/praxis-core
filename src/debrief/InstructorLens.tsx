@@ -15,6 +15,18 @@ type CoreLens = {
   economy: { demandIndex: number; commodityIndex: number; interestRate: number; wageIndex: number };
 };
 
+type CapstoneLens = CoreLens & {
+  board: { confidence: number; band: string };
+  projects: { id: string; name: string; status: string; reportedProgress: number; trueProgress: number; plannedBudget: number; trueCost: number; plannedQuarters: number; trueQuarters: number }[];
+};
+type OperationsLens = {
+  pipeline: { source: string; units: number; arrival: number; ordered: number }[];
+  condition: number;
+  raw: number;
+  stock: number;
+  backlog: number;
+};
+
 const RAG = { green: '✓ Green', amber: '! Amber', red: '✕ Red' } as const;
 const p = (v: number) => `${Math.round(v * 100)}%`;
 
@@ -25,8 +37,105 @@ export function InstructorLens({ lab, lens, runTitle }: { lab: string; lens: unk
       <summary>
         <span className="kicker">Instructor lens</span> <b>Hidden position behind “{runTitle}”</b> <span className="tiny muted">Participants cannot see this.</span>
       </summary>
-      {lab === 'pi' ? <PiLensView l={lens as PiLens} /> : <CoreLensView l={lens as CoreLens} />}
+      <LensBody lab={lab} lens={lens} />
     </details>
+  );
+}
+
+function LensBody({ lab, lens }: { lab: string; lens: unknown }) {
+  switch (lab) {
+    case 'pi':
+      return <PiLensView l={lens as PiLens} />;
+    case 'core':
+      return <CoreLensView l={lens as CoreLens} />;
+    case 'capstone':
+      return (
+        <>
+          <CoreLensView l={lens as CapstoneLens} />
+          <CapstoneProjectsLens l={lens as CapstoneLens} />
+        </>
+      );
+    case 'operations':
+      return <OperationsLensView l={lens as OperationsLens} />;
+    default:
+      // An unknown lab shows nothing rather than another lab's lens.
+      return <p className="small muted">No instructor lens is defined for this laboratory.</p>;
+  }
+}
+
+function CapstoneProjectsLens({ l }: { l: CapstoneLens }) {
+  const k = (v: number) => `£${Math.round(v / 1000).toLocaleString('en-GB')}k`;
+  return (
+    <div className="stack" style={{ marginTop: 12 }}>
+      <p className="small">Board confidence: <b>{Math.round(l.board.confidence * 100)}</b> ({l.board.band})</p>
+      {l.projects.length ? (
+        <div className="table-wrap" tabIndex={0} role="region" aria-label="Initiatives, reported and true (scrolls horizontally on narrow screens)">
+          <table className="data">
+            <caption>Initiatives: reported against true</caption>
+            <thead>
+              <tr>
+                <th scope="col">Initiative</th>
+                <th scope="col">Status</th>
+                <th scope="col" className="n">Reported</th>
+                <th scope="col" className="n">True</th>
+                <th scope="col" className="n">Budget / true cost</th>
+                <th scope="col" className="n">Quarters planned / true</th>
+              </tr>
+            </thead>
+            <tbody>
+              {l.projects.map((x) => (
+                <tr key={x.id}>
+                  <th scope="row">{x.name}</th>
+                  <td>{x.status}</td>
+                  <td className="n">{p(x.reportedProgress)}</td>
+                  <td className="n">{p(x.trueProgress)}</td>
+                  <td className="n">{k(x.plannedBudget)} / {k(x.trueCost)}</td>
+                  <td className="n">{x.plannedQuarters} / {x.trueQuarters}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <p className="small muted">No initiatives approved yet.</p>
+      )}
+    </div>
+  );
+}
+
+function OperationsLensView({ l }: { l: OperationsLens }) {
+  return (
+    <div className="grid-2" style={{ marginTop: 12 }}>
+      <ul className="list-plain small stack">
+        <li>Equipment condition: <b className="num">{p(l.condition)}</b></li>
+        <li>Components on hand: <b className="num">{l.raw.toLocaleString('en-GB')}</b></li>
+        <li>Finished stock: <b className="num">{l.stock.toLocaleString('en-GB')}</b></li>
+        <li>Backlog: <b className="num">{l.backlog.toLocaleString('en-GB')}</b></li>
+      </ul>
+      <div className="table-wrap" tabIndex={0} role="region" aria-label="Inbound pipeline (scrolls horizontally on narrow screens)">
+        <table className="data">
+          <caption>Inbound pipeline</caption>
+          <thead>
+            <tr>
+              <th scope="col">Source</th>
+              <th scope="col" className="n">Units</th>
+              <th scope="col" className="n">Ordered</th>
+              <th scope="col" className="n">Due</th>
+            </tr>
+          </thead>
+          <tbody>
+            {l.pipeline.map((x, i) => (
+              <tr key={i}>
+                <th scope="row">{x.source}</th>
+                <td className="n">{x.units.toLocaleString('en-GB')}</td>
+                <td className="n">wk {x.ordered}</td>
+                <td className="n">wk {x.arrival}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
   );
 }
 

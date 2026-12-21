@@ -7,6 +7,8 @@
  * exists but is not visible to the actor is reported as not found, so ids
  * cannot be probed across institutions.
  */
+import { operationsMetrics } from '@/engine/operations/model';
+import { previewOperationsLab, operationsCounterfactual, type OperationsLabConfig, type OperationsLabState } from '@/engine/operations/lab';
 import 'server-only';
 import crypto from 'node:crypto';
 import type pg from 'pg';
@@ -217,6 +219,12 @@ function headline(lab: LabKey, state: AnyState) {
         goLivePeriod: s.goLive.period ?? null,
       };
     }
+    case 'operations': {
+      const s = state as OperationsLabState;
+      if (!s.history.length) return {};
+      const m = operationsMetrics(s.ops);
+      return { service: m.service, totalCost: m.totalCost, carbon: m.carbon, backlog: m.backlog };
+    }
     default:
       return assertNever(lab, 'lab');
   }
@@ -322,6 +330,11 @@ function instructorLens(lab: LabKey, config: unknown, state: AnyState) {
         })),
       };
     }
+    case 'operations': {
+      // Operations has no hidden truth beyond future random draws; facilitators see the pipeline in detail.
+      const s = state as OperationsLabState;
+      return { pipeline: s.ops.pipeline, condition: s.ops.condition, raw: s.ops.raw, stock: s.ops.stock, backlog: s.ops.backlog };
+    }
     default:
       return assertNever(lab, 'lab');
   }
@@ -415,16 +428,23 @@ export async function previewRun(actor: Actor, runId: string, draft: unknown) {
   if (!isParticipant(access)) throw forbidden();
   if (run.status !== 'active') throw conflict('This run has finished.');
   const version = await getScenarioVersion(run.scenario_version_id);
-  if (run.lab === 'capstone') {
-    throw badRequest('Decision previews are not yet available in the capstone: a preview would have to simulate the board and the initiative portfolio as well as the enterprise.');
+  const lab = run.lab;
+  switch (lab) {
+    case 'capstone':
+      throw badRequest('Decision previews are not yet available in the capstone: a preview would have to simulate the board and the initiative portfolio as well as the enterprise.');
+    case 'core':
+      // Difficulty changes mechanics: at some levels decisions must be made without a preview.
+      if (!DIFFICULTY_PROFILES[run.difficulty].previewAllowed) throw forbidden('Decision previews are not available at this difficulty.');
+      return { lab: 'core' as const, preview: previewDecisions(version.config as CoreConfig, run.state as CoreState, draft as CoreDecisions, 120) };
+    case 'pi':
+      // Schedule risk analysis on the participant's (reported) view of progress.
+      return { lab: 'pi' as const, scheduleRisk: piScheduleRisk(version.config as PiConfig, run.state as PiState, 400) };
+    case 'operations':
+      if (!DIFFICULTY_PROFILES[run.difficulty].previewAllowed) throw forbidden('Decision previews are not available at this difficulty.');
+      return { lab: 'operations' as const, preview: previewOperationsLab(version.config as OperationsLabConfig, run.state as OperationsLabState, draft, 48) };
+    default:
+      return assertNever(lab, 'lab');
   }
-  if (run.lab === 'core') {
-    // Difficulty changes mechanics: at some levels decisions must be made without a preview.
-    if (!DIFFICULTY_PROFILES[run.difficulty].previewAllowed) throw forbidden('Decision previews are not available at this difficulty.');
-    return { lab: 'core' as const, preview: previewDecisions(version.config as CoreConfig, run.state as CoreState, draft as CoreDecisions, 120) };
-  }
-  // PI: schedule risk analysis on the participant's (reported) view of progress.
-  return { lab: 'pi' as const, scheduleRisk: piScheduleRisk(version.config as PiConfig, run.state as PiState, 400) };
 }
 
 // ---------------------------------------------------------------------------
@@ -472,12 +492,21 @@ export async function counterfactual(actor: Actor, runId: string, input: { fromP
   const n = run.state.history.length;
   if (!Number.isInteger(input.fromPeriod) || input.fromPeriod < 1 || input.fromPeriod > n) throw badRequest(`Choose a period between 1 and ${n}.`);
   let result: unknown;
-  if (run.lab === 'capstone') {
-    throw badRequest('Counterfactual branches are not yet available in the capstone. Use the programme and intelligence reveal in the debrief.');
-  } else if (run.lab === 'core') {
-    result = runCounterfactual(version.config as CoreConfig, initial as CoreState, run.state as CoreState, input.fromPeriod, input.decisions as CoreDecisions);
-  } else {
-    result = runPiCounterfactual(version.config as PiConfig, initial as PiState, run.state as PiState, input.fromPeriod, input.decisions as never);
+  const lab = run.lab;
+  switch (lab) {
+    case 'capstone':
+      throw badRequest('Counterfactual branches are not yet available in the capstone. Use the programme and intelligence reveal in the debrief.');
+    case 'core':
+      result = runCounterfactual(version.config as CoreConfig, initial as CoreState, run.state as CoreState, input.fromPeriod, input.decisions as CoreDecisions);
+      break;
+    case 'pi':
+      result = runPiCounterfactual(version.config as PiConfig, initial as PiState, run.state as PiState, input.fromPeriod, input.decisions as never);
+      break;
+    case 'operations':
+      result = operationsCounterfactual(version.config as OperationsLabConfig, initial as OperationsLabState, run.state as OperationsLabState, input.fromPeriod, input.decisions);
+      break;
+    default:
+      return assertNever(lab, 'lab');
   }
   const row = await one<{ id: string }>('insert into sim_counterfactuals (organisation_id, session_id, from_period, alternative, result, created_by) values ($1,$2,$3,$4,$5,$6) returning id', [
     run.organisation_id,

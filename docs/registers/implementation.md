@@ -34,6 +34,6 @@
 | Capstone multiplayer (shared market clearing, round locking, role permissions) | Not started | Teams share one run, as for CORE |
 | Capstone decision previews and counterfactual branches | Not built | API returns an explicit "not yet available" error |
 | PRAXIS COMMAND identity site-wide (dark default, briefing light, print) | Browser verified (local production build); not deployed | `tests/e2e/theme-check.mjs`: 15 pages × 2 themes × 5 widths, 0 overflow, 0 axe violations |
-| OPERATIONS laboratory | Partial (formative practice) | Three playable contexts; independent engine, deterministic replay, 64-world paired policy comparison, export and UI; `tests/engine/operations.test.ts`. Institutional integration not built. |
+| OPERATIONS laboratory: formative and institutional | Browser verified (local production build); not deployed | Three contexts as saved, cohort-assignable runs with difficulty mechanics, instructor events, previews, open-loop branches, replay verification and a paired-world debrief. Evidence: `tests/engine/operations-lab.test.ts` (11), API cohort test, `tests/e2e/operations-journey.mjs` (7/7), `docs/scenarios/operations-institutional.md` |
 | STRATEGY, LEADERSHIP, STUDIO labs | Not started | Shown as "in development", with no actions |
 | SIT / SII / SIA constructs | Not started | Awaiting authorised specifications from Dr Imo J. Enang |

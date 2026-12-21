@@ -10,8 +10,8 @@
  *   ink #e8eef5 15.6:1 · ink-2 #b8c4d2 10.1:1 · ink-3 #8e9cae 6.3:1
  * Chart series s1–s4 pass the six-check palette validator on #101822.
  */
+.cmd:not([class*='lab-']) { --lab: var(--lab-capstone); }
 .cmd {
-  --lab: var(--lab-capstone);
   --glow: 0 0 0 1px color-mix(in srgb, var(--lab) 40%, transparent), 0 0 24px -6px color-mix(in srgb, var(--lab) 55%, transparent);
   color: var(--ink);
 }

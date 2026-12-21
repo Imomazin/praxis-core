@@ -12,10 +12,11 @@ import { DIFFICULTY_LABEL, dateTime, money, pct } from '@/lib/format';
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = { title: 'My Praxis' };
 
-type Headline = { boardConfidence?: number; cash?: number; netIncome?: number | null; marketShare?: number | null; reportedStatus?: string | null; spi?: number | null; cpi?: number | null };
+type Headline = { boardConfidence?: number; cash?: number; netIncome?: number | null; marketShare?: number | null; reportedStatus?: string | null; spi?: number | null; cpi?: number | null; service?: number; totalCost?: number; backlog?: number };
 
 function headlineText(lab: string, h: Headline) {
   if (lab === 'capstone') return h.netIncome === null || h.netIncome === undefined ? 'Not started' : `Cash ${money(h.cash ?? 0)} · last net income ${money(h.netIncome)} · board confidence ${Math.round((h.boardConfidence ?? 0) * 100)}`;
+  if (lab === 'operations') return h.service === undefined ? 'Not started' : `Service ${pct(h.service, 1)} · outlay ${money(h.totalCost ?? 0)} · backlog ${Math.round(h.backlog ?? 0)} units`;
   if (lab === 'core') return h.netIncome === null || h.netIncome === undefined ? 'Not started' : `Cash ${money(h.cash ?? 0)} · last net income ${money(h.netIncome)} · share ${pct(h.marketShare ?? 0, 1)}`;
   if (!h.reportedStatus) return 'Not started';
   return `Declared ${h.reportedStatus} · SPI ${(h.spi ?? 0).toFixed(2)} · CPI ${(h.cpi ?? 0).toFixed(2)}`;

@@ -25,4 +25,7 @@
   - The lab hero videos and scenario photographs are earlier media, now cool-graded. Their licences still need verifying (asset register).
   - The signed-in workspaces were checked by the journeys but have not yet been redesigned around the command-centre layout.
   - There is no manual screen-reader pass yet.
-- **Operations** is still outside the persistent institutional registry. `LAB_ENGINES` now makes adding it a typed, exhaustive change.
+- **Operations:**
+  - Single product and line, with open-loop robustness analysis.
+  - No multi-site network or 3D world.
+  - Emission factors are illustrative (see `docs/scenarios/operations-institutional.md`).

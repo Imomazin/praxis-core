@@ -14,7 +14,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
 export default async function DemoPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const entry = findScenario(id);
-  if (!entry || !demoAllowed(entry) || entry.lab === 'capstone') notFound();
+  if (!entry || !demoAllowed(entry) || (entry.lab !== 'core' && entry.lab !== 'pi')) notFound();
   const actor = await currentActor();
   return <DemoClient scenarioKey={id} title={entry.meta.title} lab={entry.lab} defaultDifficulty={entry.meta.defaultDifficulty} signedIn={Boolean(actor)} />;
 }

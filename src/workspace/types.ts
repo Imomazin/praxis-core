@@ -6,6 +6,8 @@ import type { PreviewResult } from '@/engine/core/analysis';
 import type { CapstoneParticipantView, CapstonePublicConfig } from '@/engine/capstone/views';
 import type { CapstoneDecisions } from '@/engine/capstone/types';
 import type { ScheduleRiskResult } from '@/engine/pi/cpm';
+import type { OperationsLabConfig, OperationsLabState, previewOperationsLab } from '@/engine/operations/lab';
+import type { OperationsDecision } from '@/engine/operations/model';
 
 export interface RegisterDraft {
   category: string;
@@ -20,7 +22,7 @@ export interface RegisterDraft {
 
 export interface RunSummary {
   id: string;
-  lab: 'core' | 'pi' | 'capstone';
+  lab: 'core' | 'pi' | 'capstone' | 'operations';
   title: string;
   difficulty: string;
   status: string;
@@ -59,9 +61,15 @@ export interface CapstoneWorkspaceData extends Base {
   view: CapstoneParticipantView;
   draft: CapstoneDecisions;
 }
-export type WorkspaceData = CoreWorkspaceData | PiWorkspaceData | CapstoneWorkspaceData;
+export interface OperationsWorkspaceData extends Base {
+  config: OperationsLabConfig;
+  view: OperationsLabState & { view: 'participant'; effectiveLeadTimes: { primary: number; secondary: number; express: number } };
+  draft: OperationsDecision;
+}
+export type OperationsPreview = ReturnType<typeof previewOperationsLab>;
+export type WorkspaceData = CoreWorkspaceData | PiWorkspaceData | CapstoneWorkspaceData | OperationsWorkspaceData;
 
-export type PreviewResponse = { lab: 'core'; preview: PreviewResult } | { lab: 'pi'; scheduleRisk: ScheduleRiskResult };
+export type PreviewResponse = { lab: 'core'; preview: PreviewResult } | { lab: 'pi'; scheduleRisk: ScheduleRiskResult } | { lab: 'operations'; preview: OperationsPreview };
 
 export interface Adapter {
   mode: 'server' | 'demo';

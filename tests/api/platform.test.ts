@@ -221,6 +221,50 @@ describe.skipIf(!safe)('platform (database)', () => {
     });
   });
 
+  describe('PRAXIS OPERATIONS (institutional)', () => {
+    it('runs an assigned Operations run with an instructor event, preview, replay verification, debrief and counterfactual', async () => {
+      const fac = await newUser('Kofi');
+      const part = await newUser('Lena');
+      const inst = await cohorts.createInstitution(fac.actor, { name: 'Operations Teaching Group' });
+      const facActor = inst.actor!;
+      const cohort = await cohorts.createCohort(facActor, { organisationId: inst.id, name: 'Supply chain seminar' });
+      const assignment = await cohorts.createAssignment(facActor, cohort.id, { scenarioKey: 'operations-riverbend', difficulty: 'advanced', mode: 'individual', seed: 808 });
+      await cohorts.joinCohort(part.actor, { joinCode: cohort.join_code });
+      const partActor = (await auth.loadActor(part.actor.userId))!;
+      const { id } = await runs.createRun(partActor, { assignmentId: assignment.id });
+      let r = await runs.getRun(partActor, id);
+      expect(r.run.lab).toBe('operations');
+      expect(r.run.totalPeriods).toBe(12);
+      expect(r.run.difficulty).toBe('advanced');
+      // Facilitator lens and the event catalogue are available to the facilitator only.
+      const fr = await runs.getRun(facActor, id);
+      expect('instructor' in fr).toBe(true);
+      expect(r.instructorEvents.map((e) => e.id)).toEqual([]);
+      await expect(cohorts.injectEvent(facActor, { runId: id, eventId: 'cyber-alert' })).rejects.toMatchObject({ status: 400 });
+      expect((await cohorts.injectEvent(facActor, { runId: id, eventId: 'ops-port-closure' })).queued).toBe(1);
+      // A preview runs on the server and does not change the run.
+      const pv = await runs.previewRun(partActor, id, r.draft);
+      expect(pv.lab).toBe('operations');
+      expect((await runs.getRun(partActor, id)).run.rowVersion).toBe(r.run.rowVersion);
+      const firstWeek = { period: 1, decisions: r.draft, register: [{ category: 'operations', action: {}, rationale: 'Hold the default plan while the disruption window approaches and watch the pipeline.', assumptions: ['Primary deliveries hold until week 5'] }], idempotencyKey: 'o1' };
+      r = await runs.submitPeriod(partActor, id, firstWeek);
+      const view = r.view as { history: { injected: string[] }[] };
+      expect(view.history[0].injected).toEqual(['ops-port-closure']);
+      // Idempotent resubmission does not advance the run.
+      const again = await runs.submitPeriod(partActor, id, firstWeek);
+      expect(again.run.currentPeriod).toBe(1);
+      for (let p = 2; p <= 12; p++) r = await runs.submitPeriod(partActor, id, { period: p, decisions: { ...(r.draft as object), order: 520 }, register: [], idempotencyKey: `o${p}` });
+      expect(r.run.status).toBe('completed');
+      expect((await runs.verifyRun(partActor, id)).ok).toBe(true);
+      const d = (await runs.debrief(partActor, id)) as unknown as { lab: string; luck: { worlds: number }; assessment: { dimensions: { id: string; score: number | null }[] } };
+      expect(d.lab).toBe('operations');
+      expect(d.luck.worlds).toBeGreaterThanOrEqual(8);
+      expect(d.assessment.dimensions.find((x) => x.id === 'reasoning')!.score).toBeGreaterThan(0);
+      const cf = (await runs.counterfactual(partActor, id, { fromPeriod: 2, decisions: { order: 900 } })) as { result: { kind: string } };
+      expect(cf.result.kind).toBe('open-loop');
+    });
+  });
+
   describe('institutions, cohorts and tenancy', () => {
     it('runs a cohort end to end with isolation between institutions', async () => {
       const fac = await newUser('Gita');
