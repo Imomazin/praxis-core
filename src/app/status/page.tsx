@@ -76,7 +76,7 @@ export default async function Status() {
 
       <section className="section-tight stack-lg" id="labs">
         <h2>Laboratories</h2>
-        <div className="table-wrap">
+        <div className="table-wrap" tabIndex={0} role="region" aria-label="Table (scrolls horizontally on narrow screens)">
           <table className="data">
             <thead>
               <tr>
@@ -105,7 +105,7 @@ export default async function Status() {
 
       <section className="section-tight stack-lg">
         <h2>Capabilities</h2>
-        <div className="table-wrap">
+        <div className="table-wrap" tabIndex={0} role="region" aria-label="Table (scrolls horizontally on narrow screens)">
           <table className="data">
             <thead>
               <tr>
@@ -131,7 +131,7 @@ export default async function Status() {
 
       <section className="section-tight stack-lg">
         <h2>Integrations</h2>
-        <div className="table-wrap">
+        <div className="table-wrap" tabIndex={0} role="region" aria-label="Table (scrolls horizontally on narrow screens)">
           <table className="data">
             <thead>
               <tr>

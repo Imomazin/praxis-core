@@ -1,5 +1,4 @@
 import type { Metadata, Viewport } from 'next';
-import '@fontsource-variable/fraunces';
 import '@fontsource-variable/inter-tight';
 import '@fontsource/ibm-plex-mono/400.css';
 import '@fontsource/ibm-plex-mono/500.css';
@@ -16,10 +15,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#f5f1e8' },
-    { media: '(prefers-color-scheme: dark)', color: '#14120f' },
-  ],
+  themeColor: '#0a1018',
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

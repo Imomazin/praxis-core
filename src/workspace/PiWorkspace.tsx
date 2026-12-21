@@ -511,7 +511,7 @@ function PiDecisionForm({ d, update, data, reg, setReg, left }: { d: PiDecisions
           </div>
           <div className="decision-group">
             <h3>Assumptions in the business case</h3>
-            <div className="table-wrap" style={{ marginTop: 10 }}>
+            <div className="table-wrap" tabIndex={0} role="region" aria-label="Table (scrolls horizontally on narrow screens)" style={{ marginTop: 10 }}>
               <table className="data">
                 <thead>
                   <tr>
@@ -623,7 +623,7 @@ function PiDecisionForm({ d, update, data, reg, setReg, left }: { d: PiDecisions
         <div className="decision-group">
           <h3>Team sizes</h3>
           <p className="small muted">Set the target full-time equivalents for each team. Increases arrive after the hiring lag and need onboarding; reductions take effect immediately.</p>
-          <div className="table-wrap" style={{ marginTop: 10 }}>
+          <div className="table-wrap" tabIndex={0} role="region" aria-label="Table (scrolls horizontally on narrow screens)" style={{ marginTop: 10 }}>
             <table className="data">
               <thead>
                 <tr>
@@ -850,7 +850,7 @@ function EvmView({ data }: { data: PiWorkspaceData }) {
           <LineChart title="Estimate at completion by period" xLabels={x} series={[{ id: 'eac', label: 'Estimate at completion', slot: 1, values: H.map((h) => h.evmReported.eac) }]} format={(v) => money(v, cur)} reference={{ value: view.baseline.bac, label: 'Budget' }} />
         </div>
       </div>
-      <div className="table-wrap panel">
+      <div className="table-wrap panel" tabIndex={0} role="region" aria-label="Table (scrolls horizontally on narrow screens)">
         <table className="data">
           <caption>Earned value by period (reported basis)</caption>
           <thead>

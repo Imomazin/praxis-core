@@ -56,7 +56,7 @@ export default async function CohortPage({ params }: { params: Promise<{ id: str
       <section className="section-tight stack-lg">
         <h2>Runs</h2>
         {d.runs.length ? (
-          <div className="table-wrap panel">
+          <div className="table-wrap panel" tabIndex={0} role="region" aria-label="Table (scrolls horizontally on narrow screens)">
             <table className="data">
               <thead>
                 <tr>
@@ -139,7 +139,7 @@ export default async function CohortPage({ params }: { params: Promise<{ id: str
         <div className="stack-lg">
           <h2>Participants and teams</h2>
           {participants.length ? (
-            <div className="table-wrap">
+            <div className="table-wrap" tabIndex={0} role="region" aria-label="Table (scrolls horizontally on narrow screens)">
               <table className="data">
                 <thead>
                   <tr>

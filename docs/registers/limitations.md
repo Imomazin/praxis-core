@@ -21,5 +21,8 @@
   - Cumulative economic profit over eight quarters understates capability built late; there is no terminal-value measure.
   - The parameters are illustrative and not empirically calibrated (see `docs/scenarios/capstone-kestrel.md`).
   - The 12-week campaign map is fixed in the scenario. Instructors cannot yet edit weeks, resources or assessment.
-- **Visual identity:** the PRAXIS COMMAND identity covers the header, footer, homepage hero, command centre and capstone debrief. CORE, PI, Operations, teaching and scenario page bodies still use the earlier paper identity.
+- **Visual identity:**
+  - The lab hero videos and scenario photographs are earlier media, now cool-graded. Their licences still need verifying (asset register).
+  - The signed-in workspaces were checked by the journeys but have not yet been redesigned around the command-centre layout.
+  - There is no manual screen-reader pass yet.
 - **Operations** is still outside the persistent institutional registry. `LAB_ENGINES` now makes adding it a typed, exhaustive change.

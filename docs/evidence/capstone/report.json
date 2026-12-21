@@ -1,56 +1,56 @@
 {
   "base": "http://localhost:3100",
-  "startedAt": "2026-12-21T22:37:02.932Z",
+  "startedAt": "2026-12-21T23:27:24.624Z",
   "steps": [
     {
       "name": "homepage (command identity)",
       "ok": true,
-      "ms": 1310
+      "ms": 1157
     },
     {
       "name": "capstone scenario page requires an account (no browser demo)",
       "ok": true,
-      "ms": 1455
+      "ms": 1501
     },
     {
       "name": "register and start the campaign",
       "ok": true,
-      "ms": 1709
+      "ms": 1680
     },
     {
       "name": "boardroom: commit posture and propose initiatives",
       "ok": true,
-      "ms": 975
+      "ms": 902
     },
     {
       "name": "every room renders and passes axe",
       "ok": true,
-      "ms": 2071
+      "ms": 1593
     },
     {
       "name": "quarter 1 outcome reveal",
       "ok": true,
-      "ms": 30805
+      "ms": 30608
     },
     {
       "name": "commission an audit and see the finding next quarter",
       "ok": true,
-      "ms": 2038
+      "ms": 1253
     },
     {
       "name": "play to the end of the campaign",
       "ok": true,
-      "ms": 1270
+      "ms": 1160
     },
     {
       "name": "debrief reveals programmes, intelligence and the board",
       "ok": true,
-      "ms": 2128
+      "ms": 1294
     },
     {
       "name": "mobile layout (390px) has no horizontal overflow",
       "ok": true,
-      "ms": 2397
+      "ms": 2219
     }
   ],
   "axe": [
@@ -94,6 +94,6 @@
   "consoleErrors": [],
   "failures": [],
   "leaks": [],
-  "runUrl": "http://localhost:3100/runs/0ae0bc70-88c3-461b-95c8-a160246e8811",
-  "finishedAt": "2026-12-21T22:37:49.227Z"
+  "runUrl": "http://localhost:3100/runs/b577471d-b10d-4c2d-9d83-46388829d676",
+  "finishedAt": "2026-12-21T23:28:08.125Z"
 }

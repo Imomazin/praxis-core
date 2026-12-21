@@ -201,7 +201,7 @@ function PiOutcomeSummary({ data }: { data: DebriefData & PiDebrief }) {
   const r = data.assessment.reference;
   const cur = (data.config as PiConfig).currencySymbol;
   return (
-    <div className="table-wrap">
+    <div className="table-wrap" tabIndex={0} role="region" aria-label="Table (scrolls horizontally on narrow screens)">
       <table className="data">
         <caption>Outcome against the follow-the-plan reference in the same random world</caption>
         <thead>
@@ -234,7 +234,7 @@ function CoreHidden({ data }: { data: DebriefData & CoreDebrief }) {
   const hiddenEvents = s.events.log.filter((e) => e.visibility === 'hidden' || c.events.find((d) => d.id === e.eventId)?.visibility === 'hidden');
   return (
     <div className="stack-lg fade-in">
-      <div className="table-wrap panel">
+      <div className="table-wrap panel" tabIndex={0} role="region" aria-label="Table (scrolls horizontally on narrow screens)">
         <table className="data">
           <caption>Competitor strategies</caption>
           <thead>
@@ -262,7 +262,7 @@ function CoreHidden({ data }: { data: DebriefData & CoreDebrief }) {
           </tbody>
         </table>
       </div>
-      <div className="table-wrap panel">
+      <div className="table-wrap panel" tabIndex={0} role="region" aria-label="Table (scrolls horizontally on narrow screens)">
         <table className="data">
           <caption>Supplier reliability: true against what you observed</caption>
           <thead>
@@ -337,7 +337,7 @@ function PiHidden({ data }: { data: DebriefData & PiDebrief }) {
           yMin={0}
         />
       </div>
-      <div className="table-wrap panel">
+      <div className="table-wrap panel" tabIndex={0} role="region" aria-label="Table (scrolls horizontally on narrow screens)">
         <table className="data">
           <caption>What you declared against the true position</caption>
           <thead>
@@ -362,7 +362,7 @@ function PiHidden({ data }: { data: DebriefData & PiDebrief }) {
           </tbody>
         </table>
       </div>
-      <div className="table-wrap panel">
+      <div className="table-wrap panel" tabIndex={0} role="region" aria-label="Table (scrolls horizontally on narrow screens)">
         <table className="data">
           <caption>Threats: when they were knowable, found and felt</caption>
           <thead>
@@ -393,7 +393,7 @@ function PiHidden({ data }: { data: DebriefData & PiDebrief }) {
           </tbody>
         </table>
       </div>
-      <div className="table-wrap panel">
+      <div className="table-wrap panel" tabIndex={0} role="region" aria-label="Table (scrolls horizontally on narrow screens)">
         <table className="data">
           <caption>Business-case assumptions: the truth</caption>
           <thead>
@@ -732,7 +732,7 @@ function PiBranchResult({ r, cur }: { r: PiCounterfactual; cur: string }) {
   return (
     <div className="panel stack">
       <h3>Original against alternative</h3>
-      <div className="table-wrap">
+      <div className="table-wrap" tabIndex={0} role="region" aria-label="Table (scrolls horizontally on narrow screens)">
         <table className="data">
           <thead>
             <tr>

@@ -38,7 +38,7 @@ function PiLensView({ l }: { l: PiLens }) {
         <p className="small">
           True status: <b>{l.trueStatus ? RAG[l.trueStatus] : 'not yet assessed'}</b> · true forecast finish: <b>{l.trueFinishWeek !== null ? `week ${Math.round(l.trueFinishWeek)}` : '—'}</b> · credibility debt: <b>{l.credibilityDebt.toFixed(2)}</b>
         </p>
-        <div className="table-wrap">
+        <div className="table-wrap" tabIndex={0} role="region" aria-label="Table (scrolls horizontally on narrow screens)">
           <table className="data">
             <caption>Reported against true progress</caption>
             <thead>
@@ -60,7 +60,7 @@ function PiLensView({ l }: { l: PiLens }) {
           </table>
         </div>
       </div>
-      <div className="table-wrap">
+      <div className="table-wrap" tabIndex={0} role="region" aria-label="Table (scrolls horizontally on narrow screens)">
         <table className="data">
           <caption>Threats (latent level)</caption>
           <thead>
@@ -88,7 +88,7 @@ function PiLensView({ l }: { l: PiLens }) {
 function CoreLensView({ l }: { l: CoreLens }) {
   return (
     <div className="grid-2" style={{ marginTop: 12 }}>
-      <div className="table-wrap">
+      <div className="table-wrap" tabIndex={0} role="region" aria-label="Table (scrolls horizontally on narrow screens)">
         <table className="data">
           <caption>Competitors (true share last quarter)</caption>
           <thead>

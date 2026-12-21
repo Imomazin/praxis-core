@@ -2,7 +2,7 @@
  * Laboratory keys and labels. Dependency-free, safe for client components.
  */
 export type LabKey = 'core' | 'pi' | 'capstone';
-export const LAB_KEYS: readonly LabKey[] = ['core', 'pi', 'capstone'];
+export const LAB_KEYS: readonly LabKey[] = ['capstone', 'core', 'pi'];
 export const LAB_LABEL: Record<LabKey, string> = { core: 'CORE', pi: 'PI', capstone: 'CAPSTONE' };
 export const LAB_NAME: Record<LabKey, string> = { core: 'PRAXIS CORE', pi: 'PRAXIS PI', capstone: 'PRAXIS CAPSTONE' };
 export const LAB_TAGLINE: Record<LabKey, string> = { core: 'enterprise management', pi: 'project intelligence', capstone: 'integrated enterprise campaign' };

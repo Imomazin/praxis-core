@@ -51,7 +51,7 @@ export default async function ScenarioPage({ params }: { params: Promise<{ id: s
             <div className="stack">
               <h2>How it is assessed</h2>
               <p className="small muted">Rubric {m.rubric.name}. Suggested scores are rule-based and evidence-linked; they need instructor review before summative use.</p>
-              <div className="table-wrap">
+              <div className="table-wrap" tabIndex={0} role="region" aria-label="Table (scrolls horizontally on narrow screens)">
                 <table className="data">
                   <thead>
                     <tr>

@@ -8,7 +8,7 @@ The status vocabulary follows mandate Part V3. Items are executed in this order 
 | 2 | Staging database for the Praxis deployment | 0 | Neon preview branch `br-royal-sun-awu5exg9` migrated to 0003; no data | Founder sets `DATABASE_URL` and `SESSION_SECRET` for the Preview environment of the Praxis Vercel project only |
 | 3 | Production migration | 0 | Not started (needs approval, backup, rollback) | Approval request with plan, after staging is verified |
 | 4 | Capstone vertical slice (Kestrel) | 2 | Browser verified locally | Deploy to staging and verify |
-| 5 | Command identity across CORE, PI, Operations, teaching and scenario pages | 1 | Designed; partly implemented | Migrate page bodies; screenshot at 390, 768, 1024, 1440 and 1920 |
+| 5 | Command identity across CORE, PI, Operations, teaching and scenario pages | 1 | Browser verified locally (theme check) | Redesign the CORE and PI workspaces as command-centre rooms |
 | 6 | Operations into the institutional registry | 4 | Not started | Add `operations` to `LAB_ENGINES` and migration 0004 |
 | 7 | Capstone previews and counterfactuals (server-side, hidden-state safe) | 2 | Not started | Paired worlds on the server; return distributions only |
 | 8 | Shared market clearing for capstone teams | 3 | Not started | Multi-enterprise CORE step; round locking; deterministic ordering |

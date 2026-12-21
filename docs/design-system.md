@@ -1,26 +1,33 @@
-# Design system
+# Design system: PRAXIS COMMAND
 
-PRAXIS should look like a laboratory notebook and a well-set financial report, not a generic SaaS dashboard. Its identity rests on:
+PRAXIS now uses an original executive command-centre identity. It replaces the earlier "laboratory notebook" direction (warm paper and a serif display face), which was retired on 2026-12-21. Its parts are:
 
-- warm paper surfaces and ink-coloured text;
-- a serif display face, with monospaced figures where numbers are compared;
-- ruled ledger lists instead of card grids;
-- one accent colour per lab.
+- deep slate surfaces with a faint signal grid;
+- one luminous accent per laboratory;
+- condensed monospaced uppercase labels;
+- tabular figures;
+- a heavy, tight sans-serif display.
 
-It borrows no visual assets from other Ambidexters products or from third parties.
+It borrows no assets, interfaces or artwork from games, other Ambidexters products (VisTa, Lumina) or third parties. The illustrations, such as the hero enterprise diagram and the capstone schematic, are original SVG drawn from simulation state.
 
-All tokens are defined in `src/app/globals.css`. Light and dark themes are each chosen deliberately, not produced by inverting colours. The theme follows the system setting, and the header toggle can override it.
+All tokens are in `src/app/globals.css`, with command-centre components in `src/app/command.css`. There are two deliberate themes, not colour inversions:
+
+- **Command (dark), the default.** It is the product identity.
+- **Briefing (light).** An opt-in from the header toggle, for projectors and preference. Printing always uses it.
 
 ## Tokens
 
-| Group | Light values | Use |
-| --- | --- | --- |
-| Surfaces | `--paper #f5f1e8`, `--paper-raised #fbf8f2`, `--paper-sunk #ece6d9` | Page, panels and wells |
-| Text | `--ink #1c1a16`, `--ink-2 #48433a`, `--ink-3 #6a6458` | Body, secondary and tertiary text. All pass 4.5:1 on every surface |
-| Lab accents | `--lab-core #1e5e52`, `--lab-pi #a2402a` | `--lab` is set per lab and used for current-state markers |
-| Status | `--good`, `--warn`, `--crit`, each with a `-wash` background | Always paired with an icon and a word (✓ Green, ! Amber, ✕ Red) |
-| Chart series | `--s1 #2f55b5`, `--s2 #c8502a`, `--s3 #00866c`, `--s4 #8e4fb8` | Assigned by entity in a fixed order; checked for colour-vision deficiency with the palette validator |
-| Type | Fraunces (display), Inter Tight (interface), IBM Plex Mono (figures and labels) | Self-hosted |
+| Group | Command (default) | Briefing (light) | Use |
+| --- | --- | --- | --- |
+| Surfaces | `--paper #0a1018`, `--paper-raised #111a25`, `--paper-sunk #070b11` | `#eef2f6`, `#f8fafc`, `#e1e7ee` | Page, panels and wells |
+| Text | `--ink #e8eef5`, `--ink-2 #b8c4d2`, `--ink-3 #8e9cae` (15.6, 10.1 and 6.3:1 on raised) | `#0f1722`, `#364253`, `#556173` | Body, secondary and tertiary text |
+| Lab accents | capstone `#4cc9d6`, core `#5db3a0`, pi `#e0825f` | `#0b6670`, `#1e5e52`, `#a2402a` | `--lab` per laboratory; `--on-lab` is the text colour on a lab-coloured button |
+| Status | `--good`, `--warn`, `--crit`, each with a `-wash` | Same roles | Always paired with an icon and a word |
+| Chart series | `#6f8fe8`, `#e0703f`, `#1fa587`, `#b386e0` on `#101822` | `#2f55b5`, `#c8502a`, `#00866c`, `#8e4fb8` on `#f8fafc` | Both sets pass the six-check palette validator (2026-12-21) |
+| Type | Inter Tight (display at weights 560–650 and interface), IBM Plex Mono (figures, labels, wordmark) | Same | Self-hosted. Fraunces was removed |
+
+## Verification
+`tests/e2e/theme-check.mjs` loads 15 public and demonstration pages in both themes at 390, 768, 1024, 1440 and 1920 px. It checks for horizontal overflow at every width and runs axe (WCAG 2.2 A/AA) at 390 and 1440 px. Screenshots and the report are in `docs/evidence/themes/`.
 
 ## Chart rules
 

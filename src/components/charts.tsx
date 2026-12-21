@@ -70,7 +70,7 @@ export function TableToggle({ caption, head, rows }: { caption: string; head: st
           {open ? 'Hide values' : 'Show values as a table'}
         </button>
       </div>
-      <div id={id} hidden={!open} className="table-wrap" style={{ marginTop: 8 }}>
+      <div id={id} hidden={!open} className="table-wrap" tabIndex={0} role="region" aria-label="Table (scrolls horizontally on narrow screens)" style={{ marginTop: 8 }}>
         <table className="data">
           <caption className="sr-only">{caption}</caption>
           <thead>

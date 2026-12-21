@@ -505,7 +505,7 @@ export function CoreDecisionForm({
               <h3>Supplier allocation</h3>
               <span className={`small ${Math.abs(allocTotal - 1) > 0.001 ? 'muted' : 'muted'}`}>Shares are normalised to 100% (currently {pct(allocTotal)}).</span>
             </div>
-            <div className="table-wrap" style={{ marginTop: 10 }}>
+            <div className="table-wrap" tabIndex={0} role="region" aria-label="Table (scrolls horizontally on narrow screens)" style={{ marginTop: 10 }}>
               <table className="data">
                 <thead>
                   <tr>
@@ -560,7 +560,7 @@ export function CoreDecisionForm({
         <div className="stack-lg">
           <div className="decision-group">
             <h3>Workforce</h3>
-            <div className="table-wrap" style={{ marginTop: 10 }}>
+            <div className="table-wrap" tabIndex={0} role="region" aria-label="Table (scrolls horizontally on narrow screens)" style={{ marginTop: 10 }}>
               <table className="data">
                 <thead>
                   <tr>
@@ -681,7 +681,7 @@ function MarketView({ data, rec, labels }: { data: CoreWorkspaceData; rec?: Peri
           yMin={0}
         />
       </div>
-      <div className="table-wrap panel">
+      <div className="table-wrap panel" tabIndex={0} role="region" aria-label="Table (scrolls horizontally on narrow screens)">
         <table className="data">
           <caption>Segments · {rec.label}</caption>
           <thead>
@@ -761,7 +761,7 @@ function OperationsView({ data, rec }: { data: CoreWorkspaceData; rec?: PeriodRe
         <Stat label="Inventory cover" value={`${rec.kpis.inventoryCoverageWeeks.toFixed(1)} wk`} />
       </div>
       <div className="grid-2">
-        <div className="table-wrap panel">
+        <div className="table-wrap panel" tabIndex={0} role="region" aria-label="Table (scrolls horizontally on narrow screens)">
           <table className="data">
             <caption>Capacity and flow · {rec.label}</caption>
             <tbody>
@@ -775,7 +775,7 @@ function OperationsView({ data, rec }: { data: CoreWorkspaceData; rec?: PeriodRe
             </tbody>
           </table>
         </div>
-        <div className="table-wrap panel">
+        <div className="table-wrap panel" tabIndex={0} role="region" aria-label="Table (scrolls horizontally on narrow screens)">
           <table className="data">
             <caption>Supply · {rec.label}</caption>
             <thead>
@@ -801,7 +801,7 @@ function OperationsView({ data, rec }: { data: CoreWorkspaceData; rec?: PeriodRe
           </table>
         </div>
       </div>
-      <div className="table-wrap panel">
+      <div className="table-wrap panel" tabIndex={0} role="region" aria-label="Table (scrolls horizontally on narrow screens)">
         <table className="data">
           <caption>People · {rec.label}</caption>
           <thead>

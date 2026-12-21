@@ -51,8 +51,8 @@ export default function Method() {
   const levels = Object.values(DIFFICULTY_PROFILES);
   return (
     <div className="wrap" style={{ paddingTop: 48, paddingBottom: 80 }}>
-      <div className="grid-2" style={{ alignItems: 'start', gridTemplateColumns: 'minmax(0, 220px) minmax(0, 1fr)' }}>
-        <nav aria-label="On this page" className="small" style={{ position: 'sticky', top: 80 }}>
+      <div className="method-grid">
+        <nav aria-label="On this page" className="small method-toc">
           <ul className="list-plain stack" style={{ gap: 6 }}>
             {SECTIONS.map(([id, t]) => (
               <li key={id}>
@@ -67,7 +67,7 @@ export default function Method() {
             </li>
           </ul>
         </nav>
-        <div className="stack-lg" style={{ maxWidth: 760 }}>
+        <div className="stack-lg" style={{ maxWidth: 760, minWidth: 0 }}>
           <div className="stack">
             <span className="kicker plain">Method · engine {ENGINE_VERSION}</span>
             <h1>How the simulations work</h1>
@@ -86,7 +86,7 @@ export default function Method() {
           <section id="difficulty" className="stack ledger-line">
             <h2 style={{ fontSize: 26 }}>Difficulty changes the mechanics</h2>
             <p className="measure">Difficulty is not a longer quiz. Each level changes how the world behaves. These are the engine’s actual parameters:</p>
-            <div className="table-wrap">
+            <div className="table-wrap" tabIndex={0} role="region" aria-label="Table (scrolls horizontally on narrow screens)">
               <table className="data">
                 <thead>
                   <tr>

@@ -57,7 +57,7 @@ function Flow({ scenario: s, state }: { scenario: OperationsScenario; state: Ope
 }
 function DeltaTable({ original, branch }: { original: OperationsState; branch: OperationsState }) {
   const a = operationsMetrics(original), b = operationsMetrics(branch);
-  return <div className="table-wrap"><table className="data">
+  return <div className="table-wrap" tabIndex={0} role="region" aria-label="Table (scrolls horizontally on narrow screens)"><table className="data">
     <caption className="sr-only">Same-world original and counterfactual comparison</caption>
     <thead><tr><th scope="col">Measure</th><th scope="col">Original</th><th scope="col">Alternative</th><th scope="col">Change</th></tr></thead>
     <tbody>
@@ -72,7 +72,7 @@ function DeltaTable({ original, branch }: { original: OperationsState; branch: O
 function PolicyTable({ result: r }: { result: Comparison }) {
   return <div className="stack">
     <p className="small ink2">{r.n} paired random worlds. Each policy is repeated every week for the full scenario. The ranges are simulated 10th to 90th percentiles, not empirical confidence intervals.</p>
-    <div className="table-wrap"><table className="data">
+    <div className="table-wrap" tabIndex={0} role="region" aria-label="Table (scrolls horizontally on narrow screens)"><table className="data">
       <caption className="sr-only">Paired policy experiment results</caption>
       <thead><tr><th scope="col">Measure</th><th scope="col">Default mean (P10–P90)</th><th scope="col">Your policy mean (P10–P90)</th><th scope="col">Mean paired change</th></tr></thead>
       <tbody>
@@ -144,7 +144,7 @@ export function OperationsLab({ initialScenarioId }: { initialScenarioId?: strin
         </div>
         <div className="panel stack">
           <h3>Inbound commitments</h3>
-          {state.pipeline.length ? <div className="table-wrap"><table className="data"><caption className="sr-only">Outstanding orders</caption><thead><tr><th>Source</th><th>Units</th><th>Ordered</th><th>Expected week</th></tr></thead><tbody>{[...state.pipeline].sort((a,b) => a.arrival-b.arrival).map(p => <tr key={p.source + p.ordered}><td>{p.source}</td><td>{integer(p.units)}</td><td>{p.ordered}</td><td>{p.arrival}</td></tr>)}</tbody></table></div> : <p className="small muted">No outstanding purchase orders.</p>}
+          {state.pipeline.length ? <div className="table-wrap" tabIndex={0} role="region" aria-label="Table (scrolls horizontally on narrow screens)"><table className="data"><caption className="sr-only">Outstanding orders</caption><thead><tr><th>Source</th><th>Units</th><th>Ordered</th><th>Expected week</th></tr></thead><tbody>{[...state.pipeline].sort((a,b) => a.arrival-b.arrival).map(p => <tr key={p.source + p.ordered}><td>{p.source}</td><td>{integer(p.units)}</td><td>{p.ordered}</td><td>{p.arrival}</td></tr>)}</tbody></table></div> : <p className="small muted">No outstanding purchase orders.</p>}
         </div>
         {last && <div className="panel stack">
           <h3>Cost composition, week {last.week}</h3>
@@ -158,7 +158,7 @@ export function OperationsLab({ initialScenarioId }: { initialScenarioId?: strin
         <div className="stack"><h3>Demand and immediate fulfilment</h3><LineChart title="Demand and immediate fulfilment" xLabels={state.history.map(w => 'W'+w.week)} series={[{id:'demand',label:'Demand',values:state.history.map(w=>w.demand),slot:1},{id:'service',label:'Immediately filled',values:state.history.map(w=>w.immediate),slot:3}]} format={integer} yMin={0} /></div>
         <div className="stack"><h3>Inventory and backlog</h3><LineChart title="Inventory and backlog" xLabels={state.history.map(w => 'W'+w.week)} series={[{id:'raw',label:'Components',values:state.history.map(w=>w.raw),slot:1},{id:'stock',label:'Finished stock',values:state.history.map(w=>w.stock),slot:3},{id:'backlog',label:'Backlog',values:state.history.map(w=>w.backlog),slot:2}]} format={integer} yMin={0} /></div>
       </div>
-      <details><summary>Weekly results and decisions</summary><div className="table-wrap"><table className="data"><caption className="sr-only">Weekly operating records</caption><thead><tr><th>Week</th><th>Order</th><th>Secondary</th><th>Express</th><th>Production target</th><th>Demand</th><th>Immediate</th><th>Stock</th><th>Backlog</th><th>Outlay</th></tr></thead><tbody>{state.history.map(w => <tr key={w.week}><th scope="row">{w.week}</th><td>{w.decision.order}</td><td>{percent(w.decision.secondaryShare)}</td><td>{w.decision.express}</td><td>{w.decision.production}</td><td>{w.demand}</td><td>{w.immediate}</td><td>{w.stock}</td><td>{w.backlog}</td><td>{money(w.totalCost)}</td></tr>)}</tbody></table></div></details>
+      <details><summary>Weekly results and decisions</summary><div className="table-wrap" tabIndex={0} role="region" aria-label="Table (scrolls horizontally on narrow screens)"><table className="data"><caption className="sr-only">Weekly operating records</caption><thead><tr><th>Week</th><th>Order</th><th>Secondary</th><th>Express</th><th>Production target</th><th>Demand</th><th>Immediate</th><th>Stock</th><th>Backlog</th><th>Outlay</th></tr></thead><tbody>{state.history.map(w => <tr key={w.week}><th scope="row">{w.week}</th><td>{w.decision.order}</td><td>{percent(w.decision.secondaryShare)}</td><td>{w.decision.express}</td><td>{w.decision.production}</td><td>{w.demand}</td><td>{w.immediate}</td><td>{w.stock}</td><td>{w.backlog}</td><td>{money(w.totalCost)}</td></tr>)}</tbody></table></div></details>
     </section>}
     <section className={styles.experiments}>
       <div className="panel stack">

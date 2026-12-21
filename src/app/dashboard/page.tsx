@@ -44,7 +44,7 @@ export default async function Dashboard() {
       <section className="section-tight stack-lg">
         <h2>In progress</h2>
         {active.length ? (
-          <div className="table-wrap panel">
+          <div className="table-wrap panel" tabIndex={0} role="region" aria-label="Table (scrolls horizontally on narrow screens)">
             <table className="data">
               <thead>
                 <tr>

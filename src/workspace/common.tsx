@@ -236,7 +236,7 @@ export function StatementsView({ s, cur, label }: { s: Statements; cur: string; 
         Balance sheet, cash flow (direct and indirect) and retained earnings agree to within {money(1, cur)}. All three statements are derived from one double-entry ledger, not computed separately.
       </div>
       <div className="grid-2">
-        <div className="table-wrap">
+        <div className="table-wrap" tabIndex={0} role="region" aria-label="Table (scrolls horizontally on narrow screens)">
           <table className="data">
             <caption>Income statement · {label}</caption>
             <tbody>
@@ -258,7 +258,7 @@ export function StatementsView({ s, cur, label }: { s: Statements; cur: string; 
             </tbody>
           </table>
         </div>
-        <div className="table-wrap">
+        <div className="table-wrap" tabIndex={0} role="region" aria-label="Table (scrolls horizontally on narrow screens)">
           <table className="data">
             <caption>Balance sheet · end of {label}</caption>
             <tbody>
@@ -279,7 +279,7 @@ export function StatementsView({ s, cur, label }: { s: Statements; cur: string; 
           </table>
         </div>
       </div>
-      <div className="table-wrap">
+      <div className="table-wrap" tabIndex={0} role="region" aria-label="Table (scrolls horizontally on narrow screens)">
         <table className="data">
           <caption>Cash flow statement (indirect method) · {label}</caption>
           <tbody>

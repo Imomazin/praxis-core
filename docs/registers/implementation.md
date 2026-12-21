@@ -33,7 +33,7 @@
 | SSO, LTI, billing, analytics, AI | Not started | Integration register |
 | Capstone multiplayer (shared market clearing, round locking, role permissions) | Not started | Teams share one run, as for CORE |
 | Capstone decision previews and counterfactual branches | Not built | API returns an explicit "not yet available" error |
-| Visual identity migration of lab and teaching page bodies to PRAXIS COMMAND | Designed; partly implemented | Header, footer, homepage hero, command centre and capstone debrief migrated; other page bodies still use the paper identity |
+| PRAXIS COMMAND identity site-wide (dark default, briefing light, print) | Browser verified (local production build); not deployed | `tests/e2e/theme-check.mjs`: 15 pages × 2 themes × 5 widths, 0 overflow, 0 axe violations |
 | OPERATIONS laboratory | Partial (formative practice) | Three playable contexts; independent engine, deterministic replay, 64-world paired policy comparison, export and UI; `tests/engine/operations.test.ts`. Institutional integration not built. |
 | STRATEGY, LEADERSHIP, STUDIO labs | Not started | Shown as "in development", with no actions |
 | SIT / SII / SIA constructs | Not started | Awaiting authorised specifications from Dr Imo J. Enang |
