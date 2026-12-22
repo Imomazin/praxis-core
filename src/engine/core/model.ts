@@ -372,12 +372,73 @@ export interface ProgrammeInput {
   notices?: Notice[];
 }
 
+/**
+ * One human team's offer to the market this quarter: everything the demand
+ * model needs to place its products beside the others. Computed by the team's
+ * own step before demand (see `market.offer` on the period record).
+ */
+export interface MarketOffer {
+  firm: string;
+  name: string;
+  /** Mean price of active products (drives scripted competitors' reactions). */
+  avgPrice: number;
+  products: {
+    id: string;
+    price: number;
+    perceivedQuality: number;
+    awareness: Record<string, number>;
+    fit: Record<string, number>;
+  }[];
+  reach: number;
+  service: number;
+  sustainability: number;
+  creditTermsDays: number;
+}
+
+/**
+ * Shared-market context for one team's quarter. All teams in a market use the
+ * same `seed` for market-level randomness (economy, demand noise, competitor
+ * moves, scenario events), the same rival offers and the same rival sales, so
+ * every team's world holds the same market. Firm-level randomness (supply,
+ * operations, people, innovation, intelligence noise) stays on the team's own
+ * seed. Absent for single-firm runs, which are unchanged.
+ */
+export interface MarketContext {
+  seed: number;
+  /** This team's firm id in the market. */
+  firm: string;
+  /** Display name other teams see (a team name, never a person's). */
+  name?: string;
+  rivals: MarketOffer[];
+  /** Mean of every team's average price, this team included. */
+  avgPrice?: number;
+  /**
+   * Per-segment market size multiplier, fixed when the market is created, so
+   * that N teams each open with the demand one firm has in the single-firm
+   * scenario (and scripted competitors keep their calibrated volumes).
+   */
+  potentialScale?: Record<string, number>;
+  /**
+   * Share a team holds in an even market of this size, relative to the single
+   * firm's share (overall and by segment). Not used by CORE; the capstone
+   * board uses it to restate market-share targets for a shared market.
+   */
+  shareFactor?: { teams: number; overall: number; bySegment: Record<string, number> };
+  /** Rival units sold this quarter, overall and by segment (third clearing phase). */
+  rivalSales?: Record<string, { units: number; bySegment: Record<string, number> }>;
+}
+
 export interface StepOptions {
   /** Instructor- or participant-triggered event ids to inject this period. */
   injectEvents?: string[];
   /** Strategic programmes run by the capstone layer. Absent for standalone CORE runs. */
   programmes?: ProgrammeInput;
+  /** Shared market with other human teams. Absent for single-firm runs. */
+  market?: MarketContext;
 }
+
+/** Event kinds whose effects are market-wide (they fire identically for every team on the market seed). */
+const MARKET_WIDE_KINDS = new Set(['scheduled', 'probabilistic']);
 
 export function stepCore(config: CoreConfig, prev: CoreState, rawDecisions: CoreDecisions, opts: StepOptions = {}): CoreState {
   if (prev.status !== 'active') throw new Error(`Simulation is ${prev.status}; no further periods can be run.`);
@@ -387,6 +448,10 @@ export function stepCore(config: CoreConfig, prev: CoreState, rawDecisions: Core
   const t = s.period + 1;
   s.period = t;
   const seed = s.seed;
+  const mkt = opts.market;
+  if (mkt && config.archetype === 'subscription') throw new Error('Shared markets are not available for subscription businesses.');
+  /** Market-level randomness: shared by every team in a market; the run's own seed otherwise. */
+  const mseed = mkt ? mkt.seed : seed;
   const traces: MechanismTrace[] = [];
   const notices: Notice[] = [];
   const cur = config.currencySymbol;
@@ -398,7 +463,7 @@ export function stepCore(config: CoreConfig, prev: CoreState, rawDecisions: Core
 
   // ---- 1. Events -----------------------------------------------------------
   if (opts.injectEvents?.length) s.events.queued.push(...opts.injectEvents);
-  const fired = resolveEvents(config.events, s.events, t, { ...s.lastMetrics, period: t }, seed, {
+  const fired = resolveEvents(config.events, s.events, t, { ...s.lastMetrics, period: t }, mseed, {
     advancedEvents: dp.advancedEvents,
     volatility: vol,
   });
@@ -417,6 +482,12 @@ export function stepCore(config: CoreConfig, prev: CoreState, rawDecisions: Core
     });
   }
   const mod = (target: string, base: number) => modified(s.events, target, base, t);
+  // In a shared market, only market-wide events may move the economy or the
+  // size of the market; a team's own conditional or instructor events act on
+  // its own demand instead, so every team's world keeps the same market.
+  const kindOf = (id: string) => config.events.find((e) => e.id === id)?.kind;
+  const marketEvents = mkt ? { ...s.events, modifiers: s.events.modifiers.filter((m) => MARKET_WIDE_KINDS.has(kindOf(m.eventId) ?? '')) } : s.events;
+  const mmod = (target: string, base: number) => modified(marketEvents, target, base, t);
 
   // ---- 1b. Strategic programme effects (capstone only) ---------------------
   const prog = opts.programmes;
@@ -444,7 +515,7 @@ export function stepCore(config: CoreConfig, prev: CoreState, rawDecisions: Core
   }
 
   // ---- 2. Economy ----------------------------------------------------------
-  const econ = stream(seed, t, 'economy');
+  const econ = stream(mseed, t, 'economy');
   // Latent indices follow mean-reverting log processes around their configured
   // anchors; modifiers are applied to the effective value only (no compounding).
   const demandAnchor = Math.log(config.economy.demandIndex);
@@ -455,10 +526,10 @@ export function stepCore(config: CoreConfig, prev: CoreState, rawDecisions: Core
   s.economy.latentCommodity = Math.exp(
     commodityAnchor + 0.7 * (Math.log(s.economy.latentCommodity) - commodityAnchor) + econ.normal(0, config.economy.commodityVolatility * vol),
   );
-  s.economy.demandIndex = clamp(mod('economy.demandIndex', s.economy.latentDemand), 0.4, 1.8);
-  s.economy.commodityIndex = clamp(mod('economy.commodityIndex', s.economy.latentCommodity), 0.4, 3);
-  s.economy.interestRate = clamp(mod('economy.interestRate', config.finance.baseInterestRate), 0, 0.4);
-  s.economy.wageIndex *= 1 + mod('economy.wageInflation', config.economy.wageInflation);
+  s.economy.demandIndex = clamp(mmod('economy.demandIndex', s.economy.latentDemand), 0.4, 1.8);
+  s.economy.commodityIndex = clamp(mmod('economy.commodityIndex', s.economy.latentCommodity), 0.4, 3);
+  s.economy.interestRate = clamp(mmod('economy.interestRate', config.finance.baseInterestRate), 0, 0.4);
+  s.economy.wageIndex *= 1 + mmod('economy.wageInflation', config.economy.wageInflation);
 
   // ---- 3. Workforce changes -------------------------------------------------
   const hireLag = Math.round(config.people.hireLagQuarters * dp.lagMultiplier);
@@ -505,10 +576,12 @@ export function stepCore(config: CoreConfig, prev: CoreState, rawDecisions: Core
   }
 
   // ---- 4. Competitor reactions --------------------------------------------
-  const avgPlayerPrice =
+  const ownAvgPrice =
     sum(s.products.filter((p) => d.commercial.products[p.id]?.active).map((p) => d.commercial.products[p.id].price)) /
     Math.max(1, s.products.filter((p) => d.commercial.products[p.id]?.active).length);
-  const compStream = stream(seed, t, 'competitors');
+  // Scripted competitors react to the market's human firms, not to one team alone.
+  const avgPlayerPrice = mkt?.avgPrice ?? ownAvgPrice;
+  const compStream = stream(mseed, t, 'competitors');
   for (const c of s.competitors) {
     const cfg = config.competitors.find((x) => x.id === c.id)!;
     const gap = c.lastShare - cfg.targetShare;
@@ -603,7 +676,7 @@ export function stepCore(config: CoreConfig, prev: CoreState, rawDecisions: Core
 
   // ---- 6. Market demand ----------------------------------------------------
   const qoy = quarterOfYear(config, t);
-  const demandStream = stream(seed, t, 'demand');
+  const demandStream = stream(mseed, t, 'demand');
   const segOutcomes: SegmentOutcome[] = [];
   const playerDemand: Record<string, number> = {};
   for (const p of s.products) playerDemand[p.id] = 0;
@@ -612,11 +685,31 @@ export function stepCore(config: CoreConfig, prev: CoreState, rawDecisions: Core
 
   const perceivedQuality: Record<string, number> = {};
   for (const p of s.products) perceivedQuality[p.id] = p.quality * (0.85 + 0.15 * s.satisfaction);
+  const offer: MarketOffer | undefined = mkt
+    ? {
+        firm: mkt.firm,
+        name: mkt.name ?? mkt.firm,
+        avgPrice: ownAvgPrice,
+        products: s.products
+          .filter((p) => p.active)
+          .map((p) => ({ id: `${mkt.firm}:${p.id}`, price: p.price, perceivedQuality: perceivedQuality[p.id], awareness: { ...p.awareness }, fit: { ...(config.products.find((x) => x.id === p.id)!.fit) } })),
+        reach,
+        service: s.serviceLevel * 0.5 + s.satisfaction * 0.5,
+        sustainability: s.sustainability,
+        creditTermsDays: d.commercial.creditTermsDays,
+      }
+    : undefined;
 
   for (const seg of config.segments) {
     const growth = Math.pow(1 + seg.growth, t - 1);
-    const potential =
-      mod(`demand.segment:${seg.id}`, seg.potential * growth * seg.seasonality[qoy]) * mod('demand.all', 1) * s.economy.demandIndex;
+    const segBase = seg.potential * growth * seg.seasonality[qoy];
+    const potential = mkt
+      ? mmod(`demand.segment:${seg.id}`, segBase) * mmod('demand.all', 1) * s.economy.demandIndex * (mkt.potentialScale?.[seg.id] ?? 1)
+      : mod(`demand.segment:${seg.id}`, segBase) * mod('demand.all', 1) * s.economy.demandIndex;
+    // A team's own (firm-specific) demand shocks in a shared market.
+    const firmFactor = mkt
+      ? (mod(`demand.segment:${seg.id}`, segBase) / Math.max(1e-9, mmod(`demand.segment:${seg.id}`, segBase))) * (mod('demand.all', 1) / Math.max(1e-9, mmod('demand.all', 1)))
+      : 1;
     const ref = seg.referencePrice;
     const util = (price: number, quality: number, aw: number, rch: number, service: number, sus: number, terms: number, fit: number) =>
       seg.wPrice * Math.log(Math.max(0.01, price) / ref) +
@@ -627,7 +720,7 @@ export function stepCore(config: CoreConfig, prev: CoreState, rawDecisions: Core
       seg.wSustainability * (sus - 0.5) +
       seg.wCreditTerms * ((terms - 30) / 30) +
       Math.log(Math.max(1e-3, fit));
-    const alts: { firm: string; product: string; u: number }[] = [];
+    const alts: { firm: string; product: string; u: number; key?: string }[] = [];
     for (const p of s.products) {
       if (!p.active) continue;
       const pc = config.products.find((x) => x.id === p.id)!;
@@ -636,6 +729,7 @@ export function stepCore(config: CoreConfig, prev: CoreState, rawDecisions: Core
       alts.push({
         firm: 'player',
         product: p.id,
+        ...(mkt ? { key: `${mkt.firm}:${p.id}` } : {}),
         u: util(p.price, perceivedQuality[p.id], p.awareness[seg.id] ?? 0, reach, s.serviceLevel * 0.5 + s.satisfaction * 0.5, s.sustainability, d.commercial.creditTermsDays, fit),
       });
     }
@@ -643,9 +737,20 @@ export function stepCore(config: CoreConfig, prev: CoreState, rawDecisions: Core
       for (const p of c.products) {
         const fit = p.fit[seg.id] ?? 0;
         if (fit <= 0) continue;
-        alts.push({ firm: c.id, product: p.id, u: util(p.price, p.quality, p.awareness[seg.id] ?? 0, c.reach, c.service, c.sustainability, 45, fit) });
+        alts.push({ firm: c.id, product: p.id, u: util(p.price, p.quality, p.awareness[seg.id] ?? 0, c.reach, c.service, c.sustainability, 45, fit), ...(mkt ? { key: `${c.id}:${p.id}` } : {}) });
       }
     }
+    // Rival human teams, ordered by firm id so every world evaluates the same alternatives.
+    for (const r of [...(mkt?.rivals ?? [])].sort((a, b) => (a.firm < b.firm ? -1 : a.firm > b.firm ? 1 : 0))) {
+      for (const p of r.products) {
+        const fit = p.fit[seg.id] ?? 0;
+        if (fit <= 0) continue;
+        alts.push({ firm: r.firm, product: p.id, u: util(p.price, p.perceivedQuality, p.awareness[seg.id] ?? 0, r.reach, r.service, r.sustainability, r.creditTermsDays, fit), key: p.id });
+      }
+    }
+    // In a shared market every world must add up the same alternatives in the
+    // same order, or floating-point rounding lets the worlds drift apart.
+    if (mkt) alts.sort((a, b) => (a.key! < b.key! ? -1 : a.key! > b.key! ? 1 : 0));
     const maxU = Math.max(seg.outsideUtility, ...alts.map((a) => a.u));
     const denom = Math.exp(seg.outsideUtility - maxU) + sum(alts.map((a) => Math.exp(a.u - maxU)));
     const noise = demandStream.lognormalFactor(seg.noise * vol);
@@ -653,7 +758,9 @@ export function stepCore(config: CoreConfig, prev: CoreState, rawDecisions: Core
     const firmDemand: Record<string, number> = {};
     for (const a of alts) {
       const q = (potential * Math.exp(a.u - maxU)) / denom;
-      const qn = a.firm === 'player' ? q * noise : q;
+      // Market noise applies to every human firm alike; scripted competitors are unaffected.
+      const human = a.firm === 'player' || (mkt?.rivals.some((r) => r.firm === a.firm) ?? false);
+      const qn = a.firm === 'player' ? q * noise * firmFactor : human ? q * noise : q;
       catDemand += qn;
       firmDemand[a.firm] = (firmDemand[a.firm] ?? 0) + qn;
       if (a.firm === 'player') playerDemand[a.product] += qn;
@@ -1099,17 +1206,35 @@ export function stepCore(config: CoreConfig, prev: CoreState, rawDecisions: Core
       c.customers = Math.max(0, c.customers * (1 - 0.6 * (config.subscription?.baseChurn ?? 0.04)) + compDemand[c.id]);
     }
   }
+  // Shared market: competitors, then every human firm in firm-id order (the same sum in every world).
+  const humanUnits = mkt
+    ? Object.entries({ ...Object.fromEntries(Object.entries(mkt.rivalSales ?? {}).map(([f, r]) => [f, r.units])), [mkt.firm]: unitsSold })
+        .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+        .map(([, v]) => v)
+    : [];
   const marketTotal = sub
     ? s.customers + sum(s.competitors.map((c) => c.customers))
-    : unitsSold + sum(Object.values(compSales));
+    : mkt
+      ? sum(s.competitors.map((c) => compSales[c.id])) + sum(humanUnits)
+      : unitsSold + sum(Object.values(compSales));
   const playerVolume = sub ? s.customers : unitsSold;
   const marketShare = marketTotal > 0 ? playerVolume / marketTotal : 0;
   for (const c of s.competitors) c.lastShare = marketTotal > 0 ? (sub ? c.customers : compSales[c.id]) / marketTotal : 0;
   for (const so of segOutcomes) {
-    const segTotal = so.playerSales + sum(s.competitors.map((c) => so.shares[c.id] ?? 0));
+    const rivalSeg: Record<string, number> = {};
+    for (const [firm, r] of Object.entries(mkt?.rivalSales ?? {})) rivalSeg[firm] = r.bySegment[so.segmentId] ?? 0;
+    const segTotal = mkt
+      ? sum(s.competitors.map((c) => so.shares[c.id] ?? 0)) +
+        sum(
+          Object.entries({ ...rivalSeg, [mkt.firm]: so.playerSales })
+            .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+            .map(([, v]) => v),
+        )
+      : so.playerSales + sum(s.competitors.map((c) => so.shares[c.id] ?? 0));
     so.playerShare = segTotal > 0 ? so.playerSales / segTotal : 0;
     const shares: Record<string, number> = { player: so.playerShare };
     for (const c of s.competitors) shares[c.id] = segTotal > 0 ? (so.shares[c.id] ?? 0) / segTotal : 0;
+    for (const [firm, v] of Object.entries(rivalSeg)) shares[firm] = segTotal > 0 ? v / segTotal : 0;
     so.shares = shares;
   }
 
@@ -1474,6 +1599,20 @@ export function stepCore(config: CoreConfig, prev: CoreState, rawDecisions: Core
     economicProfit: nopat - capitalEmployed * 0.025,
   };
 
+  const market: PeriodRecord['market'] = mkt
+    ? {
+        firm: mkt.firm,
+        offer: offer!,
+        sales: { units: unitsSold, bySegment: Object.fromEntries(segOutcomes.map((so) => [so.segmentId, so.playerSales])) },
+        rivals: [...mkt.rivals]
+          .sort((a, b) => (a.firm < b.firm ? -1 : 1))
+          .map((r) => {
+            const noise = stream(seed, t, `intel:${r.firm}`).normal(0, dp.estimateNoise);
+            const units = mkt.rivalSales?.[r.firm]?.units ?? 0;
+            return { firm: r.firm, name: r.name, avgPrice: r.avgPrice, shareEstimate: clamp01((marketTotal > 0 ? units / marketTotal : 0) * (1 + noise)) };
+          }),
+      }
+    : undefined;
   const competitorView = s.competitors.map((c) => {
     const noise = stream(seed, t, `intel:${c.id}`).normal(0, dp.estimateNoise);
     return {
@@ -1507,6 +1646,7 @@ export function stepCore(config: CoreConfig, prev: CoreState, rawDecisions: Core
     events: fired.map((e) => e.eventId),
     injected: opts.injectEvents ?? [],
     competitorView,
+    ...(market ? { market } : {}),
     operations: {
       capacityUnits,
       effectiveCapacity,

@@ -14,7 +14,7 @@
  *  7. investigation findings and audits are revealed
  *  8. the next quarter's intelligence inbox is generated
  */
-import { initCoreState, stepCore, defaultDecisions, sanitiseDecisions, type ProgrammeEffects, type ProgrammeInput } from '../core/model';
+import { initCoreState, stepCore, defaultDecisions, sanitiseDecisions, type MarketContext, type ProgrammeEffects, type ProgrammeInput } from '../core/model';
 import type { CoreDecisions, CoreState, PeriodRecord } from '../core/types';
 import { DIFFICULTY_PROFILES, type Notice } from '../kernel/types';
 import { stream } from '../kernel/rng';
@@ -144,6 +144,8 @@ export function sanitiseCapstoneDecisions(config: CapstoneConfig, s: CapstoneSta
 
 export interface CapstoneStepOptions {
   injectEvents?: string[];
+  /** Shared market with other executive teams (see ./market.ts). */
+  market?: MarketContext;
 }
 
 export function stepCapstone(config: CapstoneConfig, prev: CapstoneState, raw: unknown, opts: CapstoneStepOptions = {}): CapstoneState {
@@ -302,11 +304,11 @@ export function stepCapstone(config: CapstoneConfig, prev: CapstoneState, raw: u
   s.pendingEffects = nextEffects.length ? mergeEffects(nextEffects) : null;
 
   // 5. The enterprise quarter
-  s.core = stepCore(config.enterprise, s.core, d.core, { injectEvents: opts.injectEvents, programmes });
+  s.core = stepCore(config.enterprise, s.core, d.core, { injectEvents: opts.injectEvents, programmes, ...(opts.market ? { market: opts.market } : {}) });
   const rec = s.core.history.at(-1)!;
 
   // 6. Board confidence
-  const judged = judgeBoard(config, s, rec);
+  const judged = judgeBoard(config, s, rec, opts.market?.shareFactor);
   confidence += judged.delta;
   reasons.push(...judged.reasons);
   s.board.confidence = clamp(confidence, 0.05, 0.95);
@@ -404,7 +406,7 @@ export function trailingLeverage(s: CapstoneState): number {
   return ebitda > 0 ? debt / ebitda : debt > 0 ? Infinity : 0;
 }
 
-function judgeBoard(config: CapstoneConfig, s: CapstoneState, rec: PeriodRecord): { delta: number; reasons: string[] } {
+function judgeBoard(config: CapstoneConfig, s: CapstoneState, rec: PeriodRecord, shared?: MarketContext['shareFactor']): { delta: number; reasons: string[] } {
   const reasons: string[] = [];
   let delta = 0;
   const t = rec.period;
@@ -415,12 +417,16 @@ function judgeBoard(config: CapstoneConfig, s: CapstoneState, rec: PeriodRecord)
   } else {
     const first = s.core.history[0];
     const scores = posture.targets.map((tg) => {
+      // In a shared market a fair share is smaller: share targets are restated for the number of teams.
+      const adj = !shared || shared.teams <= 1 ? 1 : tg.metric === 'marketShare' ? shared.overall : tg.metric === 'segmentShare' ? (shared.bySegment[tg.segmentId ?? ''] ?? 1) : 1;
+      const target = tg.target * adj;
+      const label = adj === 1 ? tg.label : `${tg.label} (${(target * 100).toFixed(0)}% with ${shared!.teams} teams in the market)`;
       const v = postureMetric(s, rec, tg.metric, tg.segmentId);
       const opening = config.enterprise.products.filter((p) => !p.locked);
       const base = tg.metric === 'quality' ? sum(opening.map((p) => p.quality)) / Math.max(1, opening.length) : postureMetric(s, first, tg.metric, tg.segmentId);
-      const goal = tg.metric === 'economicProfit' ? tg.target : glideTarget(s, Math.min(base, tg.target), tg.target, t);
-      const sc = clamp((v - goal) / TARGET_SCALE[tg.metric], -1, 1);
-      reasons.push(`${tg.label}: ${sc >= 0 ? 'on track' : sc > -0.5 ? 'slightly behind' : 'behind'}.`);
+      const goal = tg.metric === 'economicProfit' ? target : glideTarget(s, Math.min(base, target), target, t);
+      const sc = clamp((v - goal) / (TARGET_SCALE[tg.metric] * adj), -1, 1);
+      reasons.push(`${label}: ${sc >= 0 ? 'on track' : sc > -0.5 ? 'slightly behind' : 'behind'}.`);
       return sc;
     });
     delta += 0.06 * (sum(scores) / scores.length);

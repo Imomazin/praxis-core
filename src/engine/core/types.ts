@@ -384,6 +384,13 @@ export interface PeriodRecord {
   /** Instructor/participant-injected events applied this period (needed for exact replay). */
   injected: string[];
   competitorView: { id: string; name: string; avgPrice: number; shareEstimate: number; posture: string }[];
+  /** Shared-market quarters only: this team's offer and sales, and estimates of rival teams. */
+  market?: {
+    firm: string;
+    offer: import('./model').MarketOffer;
+    sales: { units: number; bySegment: Record<string, number> };
+    rivals: { firm: string; name: string; avgPrice: number; shareEstimate: number }[];
+  };
   operations: {
     capacityUnits: number;
     effectiveCapacity: number;
