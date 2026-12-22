@@ -19,6 +19,7 @@ describe.skipIf(!safe)('platform (database)', () => {
   let runs: typeof import('@/server/runs');
   let cohorts: typeof import('@/server/cohorts');
   let db: typeof import('@/server/db');
+  let marketsApi: typeof import('@/server/markets');
 
   beforeAll(async () => {
     process.env.DATABASE_URL = url;
@@ -32,6 +33,7 @@ describe.skipIf(!safe)('platform (database)', () => {
     runs = await import('@/server/runs');
     cohorts = await import('@/server/cohorts');
     db = await import('@/server/db');
+    marketsApi = await import('@/server/markets');
   });
 
   afterAll(async () => {
@@ -270,6 +272,90 @@ describe.skipIf(!safe)('platform (database)', () => {
       expect(d.assessment.dimensions.find((x) => x.id === 'reasoning')!.score).toBeGreaterThan(0);
       const cf = (await runs.counterfactual(partActor, id, { fromPeriod: 2, decisions: { order: 900 } })) as { result: { kind: string } };
       expect(cf.result.kind).toBe('open-loop');
+    });
+  });
+
+  describe('PRAXIS CAPSTONE shared market', () => {
+    it('clears rounds only when every team has committed, replays each team exactly and keeps teams apart', async () => {
+      const fac = await newUser('Nia');
+      const p1 = await newUser('Omar');
+      const p2 = await newUser('Pia');
+      const p3 = await newUser('Quinn');
+      const outsiderFac = await newUser('Rui');
+      const inst = await cohorts.createInstitution(fac.actor, { name: 'Market Institute' });
+      const facActor = inst.actor!;
+      const other = await cohorts.createInstitution(outsiderFac.actor, { name: 'Elsewhere' });
+      const cohort = await cohorts.createCohort(facActor, { organisationId: inst.id, name: 'Strategy capstone' });
+      await expect(cohorts.createAssignment(facActor, cohort.id, { scenarioKey: 'core-kestrel', difficulty: 'intermediate', mode: 'market' })).rejects.toMatchObject({ status: 400 });
+      const asg = await cohorts.createAssignment(facActor, cohort.id, { scenarioKey: 'capstone-kestrel', difficulty: 'intermediate', mode: 'market', seed: 77 });
+      const teams = (await cohorts.createTeams(facActor, cohort.id, { names: ['Aurora', 'Borealis', 'Cirrus'] })) as { id: string; name: string }[];
+      for (const [u, t] of [[p1, 0], [p2, 1], [p3, 2]] as const) {
+        await cohorts.joinCohort(u.actor, { joinCode: cohort.join_code });
+        await cohorts.assignTeam(facActor, cohort.id, { userId: u.actor.userId, teamId: teams[t].id });
+      }
+      const a1 = (await auth.loadActor(p1.actor.userId))!;
+      const a2 = (await auth.loadActor(p2.actor.userId))!;
+      const a3 = (await auth.loadActor(p3.actor.userId))!;
+      const { id: runA } = await runs.createRun(a1, { assignmentId: asg.id });
+      const { id: runB } = await runs.createRun(a2, { assignmentId: asg.id });
+      const seeds = await db.q<{ seed: string; market_label: string }>('select seed, market_label from sim_sessions where id = any($1) order by market_label', [[runA, runB]]);
+      expect(seeds.map((x) => x.market_label)).toEqual(['Aurora', 'Borealis']);
+      expect(seeds[0].seed).not.toBe(seeds[1].seed);
+
+      let ra = await runs.getRun(a1, runA);
+      expect(ra.market).toMatchObject({ playing: 2, committed: 0, deciding: 1, waiting: false });
+      // Aurora commits first: nothing clears until Borealis commits.
+      const q1 = { period: 1, decisions: { ...(ra.draft as object), board: { posture: 'cost', propose: ['erp'], projects: {} } }, register: [], idempotencyKey: 'a1' };
+      const first = await runs.submitPeriod(a1, runA, q1);
+      expect(first).toMatchObject({ cleared: false });
+      expect(first.market).toMatchObject({ committed: 1, waiting: true });
+      expect(first.run.currentPeriod).toBe(0);
+      expect(await runs.submitPeriod(a1, runA, q1)).toMatchObject({ replayed: true });
+      await expect(runs.submitPeriod(a1, runA, { ...q1, idempotencyKey: 'a1-again' })).rejects.toMatchObject({ status: 409 });
+      // A preview during the round assumes the other team matches Aurora's opening offer.
+      const pv = (await runs.previewRun(a2, runB, (await runs.getRun(a2, runB)).draft)) as { preview: { basis: string } };
+      expect(pv.preview.basis).toMatch(/other teams are assumed/i);
+      const rb = await runs.getRun(a2, runB);
+      const second = await runs.submitPeriod(a2, runB, { period: 1, decisions: { ...(rb.draft as object), board: { posture: 'differentiation', propose: [], projects: {} } }, register: [], idempotencyKey: 'b1' });
+      expect(second).toMatchObject({ cleared: true });
+      expect(second.run.currentPeriod).toBe(1);
+      ra = await runs.getRun(a1, runA);
+      expect(ra.run.currentPeriod).toBe(1);
+      const rec = (ra.view as { core: { history: { market: { rivals: { name: string; avgPrice: number; shareEstimate: number }[] } }[] } }).core.history[0].market;
+      expect(rec.rivals.map((r) => r.name)).toEqual(['Borealis']);
+      // Another team's offer details and the round record never reach a participant.
+      const text = JSON.stringify(ra);
+      for (const hidden of ['rivalSales', '"offers"', 'potentialScale', 'shareFactor']) expect(text, hidden).not.toContain(hidden);
+      // The market has started: a late team cannot join.
+      await expect(runs.createRun(a3, { assignmentId: asg.id })).rejects.toMatchObject({ status: 409 });
+
+      // Quarter 2: only Aurora commits; the facilitator closes the round with Borealis's saved draft.
+      await runs.submitPeriod(a1, runA, { period: 2, decisions: ra.draft, register: [], idempotencyKey: 'a2' });
+      await expect(marketsApi.closeRound(other.actor!, asg.id)).rejects.toMatchObject({ status: 404 });
+      await expect(marketsApi.closeRound(a1, asg.id)).rejects.toMatchObject({ status: 404 });
+      const closed = await marketsApi.closeRound(facActor, asg.id);
+      expect(closed).toMatchObject({ period: 2, cleared: true, filledFromDraft: ['Borealis'] });
+
+      // Play to the end, each team committing in turn.
+      for (let p = 3; ; p++) {
+        const [xa, xb] = [await runs.getRun(a1, runA), await runs.getRun(a2, runB)];
+        if (xa.run.status !== 'active' && xb.run.status !== 'active') break;
+        if (xb.run.status === 'active') await runs.submitPeriod(a2, runB, { period: p, decisions: xb.draft, register: [], idempotencyKey: `b${p}` });
+        if (xa.run.status === 'active') await runs.submitPeriod(a1, runA, { period: p, decisions: xa.draft, register: [], idempotencyKey: `a${p}` });
+      }
+      const m = await db.q<{ status: string; period: number }>('select status, period from sim_markets where assignment_id = $1', [asg.id]);
+      expect(m[0].status).toBe('completed');
+      expect((await db.q('select 1 from sim_market_rounds where market_id = (select id from sim_markets where assignment_id = $1)', [asg.id])).length).toBe(m[0].period);
+      await expect(db.q('update sim_market_rounds set period = period')).rejects.toThrow(/immutable/);
+      // Each team's run replays exactly from its own decisions and the stored rounds.
+      expect((await runs.verifyRun(a1, runA)).ok).toBe(true);
+      expect((await runs.verifyRun(a2, runB)).ok).toBe(true);
+      const d = (await runs.debrief(a1, runA)) as unknown as { lab: string; assessment: { dimensions: { id: string; evidence: string[] }[] } };
+      expect(d.lab).toBe('capstone');
+      const cf = (await runs.counterfactual(a1, runA, { fromPeriod: 1, decisions: { propose: [] } })) as { result: { notes: string[] } };
+      expect(cf.result.notes.join(' ')).toMatch(/other teams are held/i);
+      const actions = (await db.q<{ action: string }>('select action from audit_log where organisation_id = $1', [inst.id])).map((x) => x.action);
+      for (const x of ['market.commit', 'market.clear', 'market.close_round']) expect(actions).toContain(x);
     });
   });
 

@@ -11,25 +11,27 @@
 import { clamp, mean, sum } from '../kernel/math';
 import { scoreReasoning, finaliseAssessment, type RegisterEntry, type DimensionScore, type AssessmentResult, list } from '../assessment';
 import type { Rubric } from '../scenario';
-import { stepCore } from './model';
+import { stepCore, type MarketContext } from './model';
 import type { CoreConfig, CoreState } from './types';
 
 export type { RegisterEntry, DimensionScore, AssessmentResult };
 
-function referenceRun(config: CoreConfig, initial: CoreState, completed: CoreState): CoreState {
+function referenceRun(config: CoreConfig, initial: CoreState, completed: CoreState, marketFor?: (period: number) => MarketContext | undefined): CoreState {
   let r = structuredClone(initial);
   for (const h of completed.history) {
     if (r.status !== 'active') break;
-    r = stepCore(config, r, initial.lastDecisions, { injectEvents: h.injected });
+    // In a shared market the benchmark meets the same rivals, as they actually played.
+    const market = marketFor?.(h.period);
+    r = stepCore(config, r, initial.lastDecisions, { injectEvents: h.injected, ...(market ? { market } : {}) });
   }
   return r;
 }
 
 const pct = (v: number) => `${(v * 100).toFixed(1)}%`;
 
-export function assessCore(config: CoreConfig, rubric: Rubric, initial: CoreState, completed: CoreState, register: RegisterEntry[]): AssessmentResult {
+export function assessCore(config: CoreConfig, rubric: Rubric, initial: CoreState, completed: CoreState, register: RegisterEntry[], marketFor?: (period: number) => MarketContext | undefined): AssessmentResult {
   const H = completed.history;
-  const ref = referenceRun(config, initial, completed);
+  const ref = referenceRun(config, initial, completed, marketFor);
   const R = ref.history;
   const cur = config.currencySymbol;
   const money = (v: number) => `${v < 0 ? '−' : ''}${cur}${Math.abs(Math.round(v)).toLocaleString('en-GB')}`;

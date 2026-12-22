@@ -29,6 +29,7 @@
  * unfired events are changed (tests/engine/capstone-analysis.test.ts).
  */
 import { deriveSeed, stream } from '../kernel/rng';
+import type { MarketContext } from '../core/model';
 import { cloneState, summarise, sum } from '../kernel/math';
 import type { CapstoneConfig, CapstoneDecisions, CapstoneState, Posture, ProjectAction } from './types';
 import { sanitiseCapstoneDecisions, stepCapstone } from './model';
@@ -123,7 +124,7 @@ export interface CapstonePreview {
 }
 
 /** One-quarter preview of a draft across `n` information-set worlds. Never changes the run. */
-export function previewCapstone(config: CapstoneConfig, s: CapstoneState, draft: unknown, n = 60): CapstonePreview {
+export function previewCapstone(config: CapstoneConfig, s: CapstoneState, draft: unknown, n = 60, market?: Omit<MarketContext, 'seed'>): CapstonePreview {
   if (s.status !== 'active') throw new Error('The campaign has ended.');
   const info = informationConfig(config, s);
   const d: CapstoneDecisions = sanitiseCapstoneDecisions(config, s, draft);
@@ -136,7 +137,8 @@ export function previewCapstone(config: CapstoneConfig, s: CapstoneState, draft:
   let proposals: CapstonePreview['proposals'] = [];
   for (let i = 0; i < n; i++) {
     const w = informationState(s, deriveSeed(s.seed, `capstone-preview-${s.period}-${i}`));
-    const r = stepCapstone(info, w, dd);
+    // In a shared market, rivals are assumed to repeat their last cleared offer (they cannot be known in advance).
+    const r = stepCapstone(info, w, dd, market ? { market: { ...market, seed: deriveSeed(w.seed, 'market') } } : {});
     const k = r.core.history.at(-1)!;
     const h = r.history.at(-1)!;
     cols.revenue.push(k.kpis.revenue);
@@ -228,12 +230,24 @@ function rekey(actions: Record<string, ProjectAction>, from: CapstoneState, to: 
  * so "cancel ERP in Q6" still applies if ERP was approved a quarter later in
  * the branch. Investigations follow their item where it still exists.
  */
-export function capstoneCounterfactual(config: CapstoneConfig, initial: CapstoneState, completed: CapstoneState, fromPeriod: number, input: CapstoneBranchInput): CapstoneCounterfactual {
+export function capstoneCounterfactual(
+  config: CapstoneConfig,
+  initial: CapstoneState,
+  completed: CapstoneState,
+  fromPeriod: number,
+  input: CapstoneBranchInput,
+  /** Shared market: the round each quarter was cleared in. Rivals are held as they actually played. */
+  marketFor?: (period: number) => MarketContext | undefined,
+): CapstoneCounterfactual {
+  const opt = (p: number, injected: string[]) => {
+    const market = marketFor?.(p);
+    return { injectEvents: injected, ...(market ? { market } : {}) };
+  };
   const n = completed.history.length;
   if (!Number.isInteger(fromPeriod) || fromPeriod < 1 || fromPeriod > n) throw new Error(`Choose a quarter between 1 and ${n}.`);
   // Replay the original to rebuild the state at each quarter (needed to re-key ids).
   const originals: CapstoneState[] = [cloneState(initial)];
-  for (const h of completed.history) originals.push(stepCapstone(config, originals.at(-1)!, h.decisions, { injectEvents: h.injected }));
+  for (const h of completed.history) originals.push(stepCapstone(config, originals.at(-1)!, h.decisions, opt(h.period, h.injected)));
   let s = originals[fromPeriod - 1];
   const notes: string[] = [];
   for (let p = fromPeriod; p <= n && s.status === 'active'; p++) {
@@ -258,7 +272,7 @@ export function capstoneCounterfactual(config: CapstoneConfig, initial: Capstone
     }
     const intelIds = new Set(s.intel.map((i) => i.id));
     const d: CapstoneDecisions = { core: orig.core, board, intelligence: { investigate: orig.intelligence.investigate.filter((id) => intelIds.has(id)) } };
-    s = stepCapstone(config, s, d, { injectEvents: h.injected });
+    s = stepCapstone(config, s, d, opt(p, h.injected));
   }
   const original = completed;
   const quarters = s.core.history.slice(fromPeriod - 1).map((h, i) => {
@@ -269,6 +283,7 @@ export function capstoneCounterfactual(config: CapstoneConfig, initial: Capstone
       branch: { netIncome: h.kpis.netIncome, cash: h.kpis.cash, confidence: s.board.history[fromPeriod - 1 + i]?.confidence ?? 0 },
     };
   });
+  if (marketFor) notes.push('Shared market: the other teams are held to what they actually did, so they do not react to the change.');
   notes.push('Open-loop: your original operating decisions and later board choices are replayed unchanged, so the branch does not show how you would have adapted. It describes this model, not real-world causality.');
   return { kind: 'open-loop', fromPeriod, original: summaryOf(original), branch: summaryOf(s), quarters, notes: [...new Set(notes)] };
 }

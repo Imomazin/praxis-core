@@ -11,6 +11,7 @@ import type { Rubric } from '../scenario';
 import { qualityQuadrant, type AssessmentResult, type Quadrant, type RegisterEntry } from '../assessment';
 import { assessCore } from '../core/assessment';
 import type { CapstoneConfig, CapstoneState, IntelKind, Reliability } from './types';
+import type { MarketContext } from '../core/model';
 
 export interface ProgrammeReveal {
   id: string;
@@ -57,8 +58,9 @@ export function buildCapstoneDebrief(
   s: CapstoneState,
   register: RegisterEntry[],
   cachedAssessment?: unknown,
+  marketFor?: (period: number) => MarketContext | undefined,
 ): CapstoneDebrief {
-  const assessment = (cachedAssessment as AssessmentResult | undefined) ?? assessCore(config.enterprise, rubric, initial.core, s.core, register);
+  const assessment = (cachedAssessment as AssessmentResult | undefined) ?? assessCore(config.enterprise, rubric, initial.core, s.core, register, marketFor);
   const cur = config.enterprise.currencySymbol;
   const money = (v: number) => `${v < 0 ? '−' : ''}${cur}${Math.abs(Math.round(v)).toLocaleString('en-GB')}`;
 

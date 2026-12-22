@@ -13,6 +13,7 @@ import { audit } from './audit';
 import { hasOrgRole, loadActor, type Actor } from './auth';
 import { ensureLibraryVersion, getScenarioVersion } from './scenarios';
 import { headline, loadRun, type RunRow } from './runs';
+import { createMarket } from './markets';
 import { instructorEvents, assertNever, type AnyState, type LabKey } from '@/engine/registry';
 import type { CapstoneState } from '@/engine/capstone/types';
 import type { Difficulty } from '@/engine/kernel/types';
@@ -165,17 +166,23 @@ export async function assignTeam(actor: Actor, cohortId: string, input: { userId
 export async function createAssignment(
   actor: Actor,
   cohortId: string,
-  input: { scenarioKey: string; difficulty: Difficulty; mode: 'individual' | 'team'; title?: string; seed?: number; closesAt?: string | null },
+  input: { scenarioKey: string; difficulty: Difficulty; mode: 'individual' | 'team' | 'market'; title?: string; seed?: number; closesAt?: string | null },
 ) {
   const cohort = await cohortFor(actor, cohortId);
   requireFacilitator(actor, cohort.organisation_id);
   const version = await ensureLibraryVersion(input.scenarioKey);
+  if (input.mode === 'market' && version.lab !== 'capstone') throw badRequest('Shared markets are available for PRAXIS CAPSTONE scenarios only.');
   const seed = input.seed ?? crypto.randomInt(1, 2_147_483_646);
-  const row = await one<{ id: string }>(
-    `insert into assignments (organisation_id, cohort_id, scenario_version_id, title, difficulty, mode, seed, closes_at, created_by)
-     values ($1,$2,$3,$4,$5,$6,$7,$8,$9) returning id`,
-    [cohort.organisation_id, cohort.id, version.id, input.title?.trim() || version.meta.title, input.difficulty, input.mode, seed, input.closesAt ?? null, actor.userId],
-  );
+  const row = await tx(async (c) => {
+    const r = await one<{ id: string }>(
+      `insert into assignments (organisation_id, cohort_id, scenario_version_id, title, difficulty, mode, seed, closes_at, created_by)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9) returning id`,
+      [cohort.organisation_id, cohort.id, version.id, input.title?.trim() || version.meta.title, input.difficulty, input.mode, seed, input.closesAt ?? null, actor.userId],
+      c,
+    );
+    if (input.mode === 'market') await createMarket(c, { id: r!.id, organisation_id: cohort.organisation_id, seed });
+    return r;
+  });
   await audit({ organisationId: cohort.organisation_id, actorUserId: actor.userId, action: 'assignment.create', entityType: 'assignment', entityId: row!.id, detail: { scenario: version.scenario_key, difficulty: input.difficulty, mode: input.mode } });
   return row!;
 }

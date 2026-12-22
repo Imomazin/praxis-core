@@ -51,7 +51,7 @@ export const joinBody = z.object({ joinCode: z.string().trim().min(4).max(20) })
 export const assignmentBody = z.object({
   scenarioKey: z.string().max(80),
   difficulty,
-  mode: z.enum(['individual', 'team']).default('individual'),
+  mode: z.enum(['individual', 'team', 'market']).default('individual'),
   title: z.string().max(160).optional(),
   seed: z.number().int().min(1).max(2_147_483_646).optional(),
   closesAt: z.string().datetime().nullable().optional(),

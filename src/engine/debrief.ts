@@ -4,6 +4,7 @@
  * the decision register, it returns the assessment and the analyses that
  * explain it. The server caches the assessment; demonstrations recompute it.
  */
+import type { MarketContext } from './core/model';
 import type { Rubric } from './scenario';
 import { qualityQuadrant, type RegisterEntry, type AssessmentResult, type Quadrant } from './assessment';
 import type { CoreConfig, CoreState } from './core/types';
@@ -45,11 +46,11 @@ export function buildDebrief(
   state: unknown,
   register: RegisterEntry[],
   cachedAssessment?: unknown,
-  opts: { luckReplicates?: number; evaluations?: number } = {},
+  opts: { luckReplicates?: number; evaluations?: number; marketFor?: (period: number) => MarketContext | undefined } = {},
 ): Debrief {
   switch (lab) {
     case 'capstone':
-      return buildCapstoneDebrief(config as CapstoneConfig, rubric, initial as CapstoneState, state as CapstoneState, register, cachedAssessment);
+      return buildCapstoneDebrief(config as CapstoneConfig, rubric, initial as CapstoneState, state as CapstoneState, register, cachedAssessment, opts.marketFor);
     case 'operations':
       return buildOperationsDebrief(config as OperationsLabConfig, rubric, initial as OperationsLabState, state as OperationsLabState, register, {
         cachedAssessment: cachedAssessment as AssessmentResult | undefined,

@@ -39,8 +39,9 @@ import { piScheduleRisk, runPiCounterfactual, progressGap } from '@/engine/pi/an
 import { cloneState } from '@/engine/kernel/math';
 import type { CapstoneConfig, CapstoneState } from '@/engine/capstone/types';
 import { assertNever } from '@/engine/registry';
-import { confidenceBand } from '@/engine/capstone/model';
+import { confidenceBand, stepCapstone } from '@/engine/capstone/model';
 import { previewCapstone, capstoneCounterfactual, type CapstoneBranchInput } from '@/engine/capstone/analysis';
+import { joinMarket, marketContexts, marketStatus, previewMarket, submitToMarket } from './markets';
 
 export interface RunRow {
   id: string;
@@ -69,13 +70,15 @@ export interface RunRow {
   created_at: string;
   updated_at: string;
   completed_at: string | null;
+  market_id: string | null;
+  market_label: string | null;
 }
 
 export type Access = 'owner' | 'team' | 'facilitator';
 
 const RUN_COLUMNS = `id, organisation_id, lab, scenario_version_id, assignment_id, cohort_id, team_id, owner_user_id, title, seed, difficulty,
   engine_version, status, current_period, total_periods, state, state_hash, draft, draft_register, draft_updated_by, draft_updated_at,
-  row_version, is_practice, created_at, updated_at, completed_at`;
+  row_version, is_practice, created_at, updated_at, completed_at, market_id, market_label`;
 
 // ---------------------------------------------------------------------------
 // Access
@@ -128,6 +131,7 @@ export async function createRun(actor: Actor, input: CreateRunInput, meta: { ip?
     let teamId: string | null = null;
     let isPractice = true;
     let title: string;
+    let market: { id: string; label: string } | null = null;
 
     if (input.assignmentId) {
       const a = await one<{ id: string; organisation_id: string; cohort_id: string; scenario_version_id: string; difficulty: Difficulty; mode: string; seed: string; title: string; status: string; opens_at: string | null; closes_at: string | null }>(
@@ -141,8 +145,8 @@ export async function createRun(actor: Actor, input: CreateRunInput, meta: { ip?
       if (a.status !== 'active') throw conflict('This assignment is closed.');
       if (a.opens_at && new Date(a.opens_at) > new Date()) throw conflict('This assignment has not opened yet.');
       if (a.closes_at && new Date(a.closes_at) < new Date()) throw conflict('This assignment has closed.');
-      if (a.mode === 'team' && !member.team_id) throw conflict('Your facilitator has not placed you in a team yet.');
-      teamId = a.mode === 'team' ? member.team_id : null;
+      if ((a.mode === 'team' || a.mode === 'market') && !member.team_id) throw conflict('Your facilitator has not placed you in a team yet.');
+      teamId = a.mode === 'team' || a.mode === 'market' ? member.team_id : null;
       // One run per participant (or per team) per assignment: return the existing one.
       const existing = await one<{ id: string }>(
         teamId ? 'select id from sim_sessions where assignment_id = $1 and team_id = $2' : 'select id from sim_sessions where assignment_id = $1 and owner_user_id = $2 and team_id is null',
@@ -154,6 +158,12 @@ export async function createRun(actor: Actor, input: CreateRunInput, meta: { ip?
       organisationId = a.organisation_id;
       difficulty = a.difficulty;
       seed = Number(a.seed);
+      if (a.mode === 'market') {
+        // Each team is one firm in the shared market, with its own private seed.
+        const joined = await joinMarket(c, a.id, teamId!);
+        market = { id: joined.marketId, label: joined.label };
+        seed = joined.seed;
+      }
       assignmentId = a.id;
       cohortId = a.cohort_id;
       isPractice = false;
@@ -171,9 +181,9 @@ export async function createRun(actor: Actor, input: CreateRunInput, meta: { ip?
     const state = initState(version.lab, version.config, { scenarioId: version.scenario_key, scenarioVersion: version.version, seed, difficulty });
     const row = await one<{ id: string }>(
       `insert into sim_sessions (organisation_id, lab, scenario_version_id, assignment_id, cohort_id, team_id, owner_user_id, title, seed, difficulty,
-         engine_version, status, current_period, total_periods, state, state_hash, is_practice)
-       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,'active',0,$12,$13,$14,$15) returning id`,
-      [organisationId, version.lab, version.id, assignmentId, cohortId, teamId, actor.userId, title, seed, difficulty, LAB_ENGINE_VERSION[version.lab], state.totalPeriods, JSON.stringify(state), hashValue(state), isPractice],
+         engine_version, status, current_period, total_periods, state, state_hash, is_practice, market_id, market_label)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,'active',0,$12,$13,$14,$15,$16,$17) returning id`,
+      [organisationId, version.lab, version.id, assignmentId, cohortId, teamId, actor.userId, title, seed, difficulty, LAB_ENGINE_VERSION[version.lab], state.totalPeriods, JSON.stringify(state), hashValue(state), isPractice, market?.id ?? null, market?.label ?? null],
       c,
     );
     await audit({ organisationId, actorUserId: actor.userId, action: 'run.create', entityType: 'sim_session', entityId: row!.id, detail: { scenario: version.scenario_key, version: version.version, difficulty, practice: isPractice }, ip: meta.ip }, c);
@@ -266,6 +276,7 @@ export async function getRun(actor: Actor, runId: string) {
     instructorEvents: access === 'facilitator' ? instructorEvents(run.lab, version.config) : [],
     injections: access === 'facilitator' ? await q('select event_id, queued_for, created_at from sim_injections where session_id = $1 order by created_at', [run.id]) : [],
     finished,
+    market: run.market_id ? await marketStatus(run.market_id, access === 'facilitator' ? null : run.id) : null,
   };
   if (access === 'facilitator') return { ...base, instructor: instructorLens(run.lab, version.config, run.state) };
   return base;
@@ -375,6 +386,12 @@ export interface SubmitInput {
 }
 
 export async function submitPeriod(actor: Actor, runId: string, input: SubmitInput, meta: { ip?: string } = {}) {
+  const pre = await loadRun(actor, runId);
+  if (pre.run.market_id) {
+    if (!isParticipant(pre.access)) throw forbidden('Only participants can submit decisions.');
+    const result = await submitToMarket(actor, { id: runId, market_id: pre.run.market_id }, input, meta);
+    return { ...result, ...(await getRun(actor, runId)) };
+  }
   const requestHash = hashValue({ period: input.period, decisions: input.decisions, register: input.register });
   const result = await tx(async (c) => {
     const { run, access } = await loadRun(actor, runId, { lock: true, db: c });
@@ -434,6 +451,11 @@ export async function previewRun(actor: Actor, runId: string, draft: unknown) {
     case 'capstone':
       if (!DIFFICULTY_PROFILES[run.difficulty].previewAllowed) throw forbidden('Decision previews are not available at this difficulty.');
       // Simulates the participant's information set only: see src/engine/capstone/analysis.ts.
+      if (run.market_id) {
+        const mk = await previewMarket(run.market_id, run.id, run.market_label, version.config as CapstoneConfig, run.state as CapstoneState);
+        const p = previewCapstone(version.config as CapstoneConfig, run.state as CapstoneState, draft, 60, mk.context);
+        return { lab: 'capstone' as const, preview: { ...p, basis: `${p.basis} ${mk.basis}` } };
+      }
       return { lab: 'capstone' as const, preview: previewCapstone(version.config as CapstoneConfig, run.state as CapstoneState, draft, 60) };
     case 'core':
       // Difficulty changes mechanics: at some levels decisions must be made without a preview.
@@ -471,7 +493,8 @@ export async function debrief(actor: Actor, runId: string) {
   const register = await registerFor(run.id);
   const cached = await one<{ result: unknown }>('select result from sim_assessments where session_id = $1 and engine_version = $2 order by created_at desc limit 1', [run.id, run.engine_version]);
 
-  const result = buildDebrief(run.lab, version.config, version.meta.rubric, initial, run.state, register, cached?.result);
+  const marketFor = run.market_id ? await marketContexts(run.market_id, run.id, run.market_label) : undefined;
+  const result = buildDebrief(run.lab, version.config, version.meta.rubric, initial, run.state, register, cached?.result, marketFor ? { marketFor } : {});
   const assessment = result.assessment;
   if (!cached) {
     await q('insert into sim_assessments (organisation_id, session_id, rubric_id, engine_version, result) values ($1,$2,$3,$4,$5)', [
@@ -503,7 +526,8 @@ export async function counterfactual(actor: Actor, runId: string, input: { fromP
       if ('posture' in raw) branch.posture = typeof raw.posture === 'string' ? (raw.posture as CapstoneBranchInput['posture']) : null;
       if (Array.isArray(raw.propose)) branch.propose = raw.propose.filter((x): x is string => typeof x === 'string').slice(0, 20);
       if (raw.initiatives && typeof raw.initiatives === 'object') branch.initiatives = Object.fromEntries(Object.entries(raw.initiatives as Record<string, unknown>).filter(([, v]) => typeof v === 'string').slice(0, 20)) as CapstoneBranchInput['initiatives'];
-      result = capstoneCounterfactual(version.config as CapstoneConfig, initial as CapstoneState, run.state as CapstoneState, input.fromPeriod, branch);
+      const marketFor = run.market_id ? await marketContexts(run.market_id, run.id, run.market_label) : undefined;
+      result = capstoneCounterfactual(version.config as CapstoneConfig, initial as CapstoneState, run.state as CapstoneState, input.fromPeriod, branch, marketFor);
       break;
     }
     case 'core':
@@ -539,9 +563,13 @@ export async function verifyRun(actor: Actor, runId: string) {
   const injections = await q<{ event_id: string; queued_for: number }>('select event_id, queued_for from sim_injections where session_id = $1 order by created_at', [run.id]);
   let s = initialFor(run, version);
   const periods: { period: number; stored: string; replayed: string; match: boolean }[] = [];
+  const marketFor = run.market_id ? await marketContexts(run.market_id, run.id, run.market_label) : undefined;
   for (const d of decisions) {
     const inj = injections.filter((i) => i.queued_for === d.period).map((i) => i.event_id);
-    s = stepState(run.lab, version.config, cloneState(s), d.decisions, inj);
+    const market = marketFor?.(d.period);
+    s = market
+      ? stepCapstone(version.config as CapstoneConfig, cloneState(s) as CapstoneState, d.decisions, { injectEvents: inj, market })
+      : stepState(run.lab, version.config, cloneState(s), d.decisions, inj);
     const replayed = hashValue(s);
     const stored = snaps.find((x) => x.period === d.period)?.state_hash ?? '';
     periods.push({ period: d.period, stored, replayed, match: stored === replayed });
