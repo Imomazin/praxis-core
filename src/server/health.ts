@@ -22,6 +22,20 @@ export async function health(): Promise<Readiness & { ok: boolean; engineVersion
         applied = [];
       } else {
         database = 'unreachable';
+        // Log only controlled diagnostic categories and codes, never the
+        // connection string, database hostname, username, or raw error.
+        const error = e as { code?: unknown; message?: unknown };
+        const code = typeof error?.code === 'string' && /^[A-Z0-9_]{1,40}$/.test(error.code)
+          ? error.code : 'UNCLASSIFIED';
+        const message = typeof error?.message === 'string' ? error.message : '';
+        const category = /timeout|timed out/i.test(message) ? 'timeout'
+          : /password|authentication|sasl|scram/i.test(message) ? 'authentication'
+          : /certificate|tls|ssl/i.test(message) ? 'tls'
+          : /getaddrinfo|name resolution|enotfound/i.test(message) ? 'dns'
+          : /channel binding/i.test(message) ? 'channel-binding'
+          : /connection|socket/i.test(message) ? 'connection'
+          : 'query-or-config';
+        console.warn('[praxis:readiness] database check failed', { code, category });
       }
     }
   }
