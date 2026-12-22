@@ -21,6 +21,7 @@
 | Attribution (CORE) and luck analysis | Built | Engine tests; debrief journey |
 | Decision register (rationale, assumptions, alternatives, predictions, confidence) | Built | Browser journeys |
 | Rubric assessment and process/outcome quadrant | Built (suggested scores only) | Engine tests |
+| Marking, blind second marking, moderation and administrator release | Browser verified (local production build); not deployed; migration 0005 applied locally only | ADR 0010. API test (blind marking, different second marker, rationale above the threshold, immutable rows, administrator-only release only when complete, nothing visible before release, internal notes never reach participants, no mark values in the audit log), `tests/e2e/marking-journey.mjs` (3/3) |
 | Accounts, sessions, login throttling | Built | API tests |
 | Organisations, cohorts, join codes, assignments, teams | Built | API tests; cohort journey |
 | Instructor command centre, instructor lens, event injection | Built | Cohort journey |

@@ -124,6 +124,9 @@ export default async function CohortPage({ params }: { params: Promise<{ id: str
                       {LAB_LABEL[a.lab as LabKey]} · {DIFFICULTY_LABEL[a.difficulty]} · {a.mode} · seed <span className="mono">{a.seed}</span> · {a.status}
                     </span>
                   </div>
+                  <p className="small">
+                    <Link href={`/teach/assignments/${a.id}/marking`}>Marking and release</Link>
+                  </p>
                   {a.market ? (
                     <div className="small stack" style={{ gap: 4 }}>
                       <span className="muted">

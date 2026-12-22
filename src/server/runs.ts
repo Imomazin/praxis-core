@@ -41,6 +41,7 @@ import type { CapstoneConfig, CapstoneState } from '@/engine/capstone/types';
 import { assertNever } from '@/engine/registry';
 import { confidenceBand, stepCapstone } from '@/engine/capstone/model';
 import { previewCapstone, capstoneCounterfactual, type CapstoneBranchInput } from '@/engine/capstone/analysis';
+import { releasedMark } from './marking';
 import { rightsOf, draftUnderRights, commitUnderRights } from './rights';
 import { joinMarket, marketContexts, marketStatus, previewMarket, submitToMarket } from './markets';
 
@@ -519,7 +520,9 @@ export async function debrief(actor: Actor, runId: string) {
   }
   const counterfactuals = await q('select id, from_period, alternative, result, created_at from sim_counterfactuals where session_id = $1 order by created_at desc limit 10', [run.id]);
   // The run has ended: the full configuration and state are revealed deliberately.
-  return { run: summary(run), access, meta: version.meta, config: version.config, state: run.state, register, counterfactuals, ...result };
+  // An official mark appears only once an administrator has released the assignment's marks.
+  const officialMark = isParticipant(access) ? await releasedMark(run.id, run.assignment_id) : null;
+  return { run: summary(run), access, meta: version.meta, config: version.config, state: run.state, register, counterfactuals, officialMark, ...result };
 }
 
 export async function counterfactual(actor: Actor, runId: string, input: { fromPeriod: number; decisions: unknown }) {

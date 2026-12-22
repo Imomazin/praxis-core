@@ -1,0 +1,90 @@
+import type { Metadata } from 'next';
+import Link from 'next/link';
+import { pageActor, load } from '@/server/pages';
+import { markingSheet } from '@/server/marking';
+import { MarkingPolicyForm, MarkRowForm, ReleaseMarks, type MarkingRow } from '@/components/Marking';
+import { dateTime } from '@/lib/format';
+
+export const dynamic = 'force-dynamic';
+export const metadata: Metadata = { title: 'Marking' };
+
+const STAGE: Record<MarkingRow['stage'], string> = {
+  'awaiting-first': 'Needs a first mark',
+  'awaiting-second': 'Needs a second mark',
+  'awaiting-agreement': 'Needs an agreed mark',
+  agreed: 'Agreed',
+};
+
+export default async function MarkingPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const next = `/teach/assignments/${id}/marking`;
+  const actor = await pageActor(next);
+  const s = await load(next, () => markingSheet(actor, id));
+  const released = Boolean(s.assignment.releasedAt);
+  return (
+    <div className="wrap" style={{ paddingTop: 40, paddingBottom: 80 }}>
+      <p className="small">
+        <Link href="/teach">Command centre</Link> / <Link href={`/teach/cohorts/${s.assignment.cohortId}`}>Cohort</Link> / Marking
+      </p>
+      <h1>Marking: {s.assignment.title}</h1>
+      <p className="measure ink2">
+        The simulation&rsquo;s suggested score is evidence for markers, not a grade. A mark exists only when a marker records it, and participants see nothing until an organisation administrator releases the agreed marks.
+      </p>
+
+      <section className="section-tight grid-2" style={{ alignItems: 'start' }}>
+        <div className="panel stack">
+          <h2 style={{ fontSize: 18 }}>Policy</h2>
+          <MarkingPolicyForm assignmentId={s.assignment.id} policy={s.assignment.policy} locked={released} />
+        </div>
+        <div className="panel stack" aria-live="polite">
+          <h2 style={{ fontSize: 18 }}>Release</h2>
+          {released ? (
+            <p className="small">Released {dateTime(s.assignment.releasedAt!)}. Marks can no longer change.</p>
+          ) : (
+            <>
+              <p className="small">
+                {s.ready} of {s.total} run{s.total === 1 ? '' : 's'} have an agreed mark.
+              </p>
+              {s.canRelease ? (
+                <ReleaseMarks assignmentId={s.assignment.id} ready={s.ready} total={s.total} />
+              ) : (
+                <p className="tiny muted">{s.isApprover ? 'Release opens when every run has an agreed mark.' : 'An organisation administrator releases marks once every run has an agreed mark.'}</p>
+              )}
+            </>
+          )}
+        </div>
+      </section>
+
+      <section className="section-tight stack-lg">
+        <h2>Runs</h2>
+        {s.rows.length ? (
+          <ul className="list-ruled">
+            {s.rows.map((r) => (
+              <li key={r.sessionId} className="grid-2" style={{ alignItems: 'start', gap: 24 }}>
+                <div className="stack" style={{ gap: 4 }}>
+                  <h3 style={{ fontSize: 17 }}>{r.participant}</h3>
+                  <p className="small">
+                    <span className="muted">Status:</span> {r.finished ? STAGE[r.stage] : `In progress (${r.progress})`}
+                  </p>
+                  <p className="small">
+                    <span className="muted">Suggested by the simulation:</span>{' '}
+                    {r.suggested !== null ? `${r.suggested} / 100` : r.finished ? 'not yet computed' : '—'}
+                    {r.finished ? (
+                      <>
+                        {' · '}
+                        <Link href={`/runs/${r.sessionId}/debrief`}>Open the debrief and evidence</Link>
+                      </>
+                    ) : null}
+                  </p>
+                </div>
+                <MarkRowForm assignmentId={s.assignment.id} row={r as MarkingRow} released={released} secondMarking={s.assignment.policy.secondMarking} threshold={s.assignment.policy.threshold} />
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="empty">No runs yet.</p>
+        )}
+      </section>
+    </div>
+  );
+}

@@ -1,66 +1,66 @@
 {
   "base": "http://localhost:3101",
-  "startedAt": "2026-12-22T13:28:41.215Z",
+  "startedAt": "2026-12-22T14:11:45.021Z",
   "steps": [
     {
       "name": "homepage (command identity)",
       "ok": true,
-      "ms": 1308
+      "ms": 1285
     },
     {
       "name": "capstone scenario page requires an account (no browser demo)",
       "ok": true,
-      "ms": 1580
+      "ms": 1523
     },
     {
       "name": "register and start the campaign",
       "ok": true,
-      "ms": 1835
+      "ms": 1814
     },
     {
       "name": "boardroom: commit posture and propose initiatives",
       "ok": true,
-      "ms": 1055
+      "ms": 1057
     },
     {
       "name": "every room renders and passes axe",
       "ok": true,
-      "ms": 1996
+      "ms": 2051
     },
     {
       "name": "quarter 1 outcome reveal",
       "ok": true,
-      "ms": 745
+      "ms": 767
     },
     {
       "name": "commission an audit and see the finding next quarter",
       "ok": true,
-      "ms": 1480
+      "ms": 1509
     },
     {
       "name": "preview the next quarter on the information set",
       "ok": true,
-      "ms": 1056
+      "ms": 1036
     },
     {
       "name": "play to the end of the campaign",
       "ok": true,
-      "ms": 1468
+      "ms": 1590
     },
     {
       "name": "debrief reveals programmes, intelligence and the board",
       "ok": true,
-      "ms": 1631
+      "ms": 1718
     },
     {
       "name": "debrief branch: change quarter 1 board decisions and replay",
       "ok": true,
-      "ms": 1029
+      "ms": 1064
     },
     {
       "name": "mobile layout (390px) has no horizontal overflow",
       "ok": true,
-      "ms": 2452
+      "ms": 2285
     }
   ],
   "axe": [
@@ -112,6 +112,6 @@
   "consoleErrors": [],
   "failures": [],
   "leaks": [],
-  "runUrl": "http://localhost:3101/runs/fe98a73f-ffa5-4e8f-9db3-14a4aa77d1f8",
-  "finishedAt": "2026-12-22T13:28:59.011Z"
+  "runUrl": "http://localhost:3101/runs/3d126f06-aafe-4eb2-8faa-8bf9d2959fa8",
+  "finishedAt": "2026-12-22T14:12:02.878Z"
 }

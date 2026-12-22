@@ -20,6 +20,7 @@ describe.skipIf(!safe)('platform (database)', () => {
   let cohorts: typeof import('@/server/cohorts');
   let db: typeof import('@/server/db');
   let marketsApi: typeof import('@/server/markets');
+  let marking: typeof import('@/server/marking');
 
   beforeAll(async () => {
     process.env.DATABASE_URL = url;
@@ -34,6 +35,7 @@ describe.skipIf(!safe)('platform (database)', () => {
     cohorts = await import('@/server/cohorts');
     db = await import('@/server/db');
     marketsApi = await import('@/server/markets');
+    marking = await import('@/server/marking');
   });
 
   afterAll(async () => {
@@ -272,6 +274,89 @@ describe.skipIf(!safe)('platform (database)', () => {
       expect(d.assessment.dimensions.find((x) => x.id === 'reasoning')!.score).toBeGreaterThan(0);
       const cf = (await runs.counterfactual(partActor, id, { fromPeriod: 2, decisions: { order: 900 } })) as { result: { kind: string } };
       expect(cf.result.kind).toBe('open-loop');
+    });
+  });
+
+  describe('assessment, moderation and release', () => {
+    it('keeps marks blind, separates markers, needs a moderation rationale and shows nothing until release', async () => {
+      const admin = await newUser('Wen');
+      const second = await newUser('Xan');
+      const p1 = await newUser('Yara');
+      const p2 = await newUser('Zed');
+      const outsider = await newUser('Ola');
+      const inst = await cohorts.createInstitution(admin.actor, { name: 'Marking Institute' });
+      const aAdmin = inst.actor!;
+      // A colleague who marks but is not an administrator (no UI for adding colleagues yet).
+      await db.q("insert into memberships (user_id, organisation_id, role_id) select $1, $2, id from roles where key = 'facilitator'", [second.actor.userId, inst.id]);
+      const aSecond = (await auth.loadActor(second.actor.userId))!;
+      const other = await cohorts.createInstitution(outsider.actor, { name: 'Other place' });
+      const cohort = await cohorts.createCohort(aAdmin, { organisationId: inst.id, name: 'Assessed cohort' });
+      const asg = await cohorts.createAssignment(aAdmin, cohort.id, { scenarioKey: 'pi-northbridge', difficulty: 'foundation', mode: 'individual', seed: 9 });
+      const players = [];
+      for (const u of [p1, p2]) {
+        await cohorts.joinCohort(u.actor, { joinCode: cohort.join_code });
+        const a = (await auth.loadActor(u.actor.userId))!;
+        const { id } = await runs.createRun(a, { assignmentId: asg.id });
+        players.push({ a, id });
+      }
+      const [r1, r2] = players;
+      await expect(marking.markingSheet(other.actor!, asg.id)).rejects.toMatchObject({ status: 404 });
+      await expect(marking.markingSheet(r1.a, asg.id)).rejects.toMatchObject({ status: 404 });
+      await marking.setMarkingPolicy(aAdmin, asg.id, { secondMarking: true, threshold: 5 });
+      // Runs are marked only after they finish.
+      await expect(marking.recordMark(aAdmin, asg.id, { sessionId: r1.id, stage: 'first', mark: 60 })).rejects.toMatchObject({ status: 409 });
+      for (const r of players) {
+        for (let p = 1; ; p++) {
+          const g = await runs.getRun(r.a, r.id);
+          if (g.run.status !== 'active') break;
+          await runs.submitPeriod(r.a, r.id, { period: p, decisions: g.draft, register: [], idempotencyKey: `m-${r.id}-${p}` });
+        }
+      }
+      // Suggested score exists only as a suggestion.
+      await runs.debrief(r1.a, r1.id);
+      expect((await runs.debrief(r1.a, r1.id)).officialMark).toBeNull();
+
+      await marking.recordMark(aAdmin, asg.id, { sessionId: r1.id, stage: 'first', mark: 72 });
+      await expect(marking.recordMark(aAdmin, asg.id, { sessionId: r1.id, stage: 'first', mark: 75 })).rejects.toMatchObject({ status: 409 });
+      await expect(marking.recordMark(aAdmin, asg.id, { sessionId: r1.id, stage: 'second', mark: 70 })).rejects.toMatchObject({ status: 409 });
+      await expect(marking.recordMark(aAdmin, asg.id, { sessionId: r1.id, stage: 'agreed', mark: 72 })).rejects.toMatchObject({ status: 409 });
+      // Blind: the second marker cannot see the first mark before recording their own.
+      let sheet = await marking.markingSheet(aSecond, asg.id);
+      let row = sheet.rows.find((x) => x.sessionId === r1.id)!;
+      expect(row.first).toEqual({ hidden: true, yours: false });
+      expect(JSON.stringify(sheet)).not.toMatch(/"mark":72/);
+      expect(row.suggested).toEqual(expect.any(Number));
+      expect(row.canSecondMark).toBe(true);
+      await marking.recordMark(aSecond, asg.id, { sessionId: r1.id, stage: 'second', mark: 58, note: 'Weak escalation' });
+      sheet = await marking.markingSheet(aSecond, asg.id);
+      row = sheet.rows.find((x) => x.sessionId === r1.id)!;
+      expect(row).toMatchObject({ first: { mark: 72 }, second: { mark: 58, yours: true }, gap: 14, needsRationale: true, stage: 'awaiting-agreement' });
+      // A gap above the threshold needs a written rationale.
+      await expect(marking.recordMark(aAdmin, asg.id, { sessionId: r1.id, stage: 'agreed', mark: 65 })).rejects.toMatchObject({ status: 400 });
+      await marking.recordMark(aAdmin, asg.id, { sessionId: r1.id, stage: 'agreed', mark: 64, note: 'Moderated: escalation was late but justified', feedback: 'Clear reporting; escalate earlier.' });
+      // A revision before release is a new row; the latest counts. Rows themselves cannot change.
+      await marking.recordMark(aAdmin, asg.id, { sessionId: r1.id, stage: 'agreed', mark: 66, note: 'Revised after review', feedback: 'Clear reporting; escalate earlier.' });
+      await expect(db.q('update assessment_marks set mark = 100')).rejects.toThrow(/immutable/);
+      // Only an administrator releases, and only when every run has an agreed mark.
+      await expect(marking.releaseMarks(aSecond, asg.id)).rejects.toMatchObject({ status: 404 });
+      await expect(marking.releaseMarks(aAdmin, asg.id)).rejects.toMatchObject({ status: 409 });
+      expect((await marking.markingSheet(aAdmin, asg.id)).canRelease).toBe(false);
+      await marking.recordMark(aSecond, asg.id, { sessionId: r2.id, stage: 'first', mark: 55 });
+      await marking.recordMark(aAdmin, asg.id, { sessionId: r2.id, stage: 'second', mark: 57 });
+      await marking.recordMark(aSecond, asg.id, { sessionId: r2.id, stage: 'agreed', mark: 56 });
+      // Not released yet: participants see no mark.
+      expect((await runs.debrief(r1.a, r1.id)).officialMark).toBeNull();
+      expect((await marking.markingSheet(aAdmin, asg.id)).canRelease).toBe(true);
+      expect(await marking.releaseMarks(aAdmin, asg.id)).toEqual({ released: 2 });
+      expect((await runs.debrief(r1.a, r1.id)).officialMark).toMatchObject({ mark: 66, feedback: 'Clear reporting; escalate earlier.' });
+      // Internal notes never reach the participant.
+      expect(JSON.stringify(await runs.debrief(r1.a, r1.id))).not.toContain('Moderated:');
+      await expect(marking.recordMark(aAdmin, asg.id, { sessionId: r1.id, stage: 'agreed', mark: 90 })).rejects.toMatchObject({ status: 409 });
+      await expect(marking.setMarkingPolicy(aAdmin, asg.id, { secondMarking: false, threshold: 5 })).rejects.toMatchObject({ status: 409 });
+      const actions = (await db.q<{ action: string; detail: unknown }>('select action, detail from audit_log where organisation_id = $1', [inst.id]));
+      for (const x of ['marking.policy', 'mark.first', 'mark.second', 'mark.agreed', 'marks.release']) expect(actions.map((y) => y.action)).toContain(x);
+      // The audit log records that marks were entered, not their values.
+      expect(JSON.stringify(actions.filter((y) => y.action.startsWith('mark.')))).not.toMatch(/"mark":/);
     });
   });
 

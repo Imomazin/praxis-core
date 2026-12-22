@@ -61,3 +61,13 @@ export const teamMemberBody = z.object({ userId: z.string().uuid(), teamId: z.st
 export const injectionBody = z
   .object({ runId: z.string().uuid().optional(), assignmentId: z.string().uuid().optional(), eventId: z.string().max(80), note: z.string().max(500).optional() })
   .refine((v) => Boolean(v.runId) !== Boolean(v.assignmentId), 'Give either runId or assignmentId.');
+
+export const markingPolicyBody = z.object({ secondMarking: z.boolean(), threshold: z.number().min(0).max(100) });
+export const markBody = z.object({
+  sessionId: z.string().uuid(),
+  stage: z.enum(['first', 'second', 'agreed']),
+  // One decimal place at most, 0..100.
+  mark: z.number().min(0).max(100).refine((v) => Math.round(v * 10) === v * 10, 'Use at most one decimal place.'),
+  feedback: z.string().max(4000).optional(),
+  note: z.string().max(4000).optional(),
+});

@@ -35,6 +35,13 @@
    - The finance director's page then shows the results.
    - Checks: axe on four views, no console errors.
 
+7. **Marking journey** (`tests/e2e/marking-journey.mjs`). Steps:
+   - A facilitator sets a PI assignment, and a participant plays it to the end.
+   - Before release, the participant's debrief shows no mark.
+   - The facilitator records a first mark and an agreed mark with feedback on the marking page, then releases.
+   - The participant's debrief shows the mark and feedback, and not the internal note.
+   - Checks: axe on three views, no console errors.
+
 ## Not yet measured
 
 - Core Web Vitals (LCP, INP, CLS) on real hosting.
