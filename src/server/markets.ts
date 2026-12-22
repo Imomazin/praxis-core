@@ -21,6 +21,7 @@ import { badRequest, conflict, notFound } from './errors';
 import { hashValue } from './hash';
 import { audit } from './audit';
 import { hasOrgRole, type Actor } from './auth';
+import { rightsOf, commitUnderRights } from './rights';
 import { getScenarioVersion } from './scenarios';
 import type { MarketContext, MarketOffer } from '@/engine/core/model';
 import type { CapstoneConfig, CapstoneState } from '@/engine/capstone/types';
@@ -47,6 +48,7 @@ interface MarketRun {
   difficulty: CapstoneState['difficulty'];
   state: CapstoneState;
   draft: unknown;
+  team_id: string | null;
   market_label: string | null;
 }
 
@@ -62,7 +64,7 @@ interface SubmissionRow {
 }
 
 const MARKET_COLUMNS = 'id, organisation_id, assignment_id, seed, period, status, setup';
-const RUN_COLS = 'id, organisation_id, scenario_version_id, status, current_period, difficulty, state, draft, market_label';
+const RUN_COLS = 'id, organisation_id, scenario_version_id, team_id, status, current_period, difficulty, state, draft, market_label';
 
 /** Each team's own seed: private draws (initiatives, breakdowns, audits) differ between teams. */
 export const teamSeed = (marketSeed: number, teamId: string) => deriveSeed(marketSeed, `team:${teamId}`) % 2_147_483_646 || 1;
@@ -119,12 +121,14 @@ export async function submitToMarket(actor: Actor, run: { id: string; market_id:
       throw conflict('Your team has already committed this quarter. It clears when every team has committed.');
     }
     const version = await getScenarioVersion(self.scenario_version_id, c);
-    dryRun(version.config as CapstoneConfig, self.state, input.decisions);
+    const config = version.config as CapstoneConfig;
+    const decisions = commitUnderRights(await rightsOf(actor, { lab: 'capstone', team_id: self.team_id }, c), self.draft ?? defaultCapstoneDecisions(config, self.state), input.decisions);
+    dryRun(config, self.state, decisions);
     const register = input.register.map((r) => ({ ...r, period: input.period }));
     await c.query(
       `insert into sim_market_submissions (organisation_id, market_id, session_id, period, submitted_by, decisions, register, idempotency_key, request_hash)
        values ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
-      [self.organisation_id, m.id, run.id, input.period, actor.userId, JSON.stringify(input.decisions ?? null), JSON.stringify(register), input.idempotencyKey, requestHash],
+      [self.organisation_id, m.id, run.id, input.period, actor.userId, JSON.stringify(decisions ?? null), JSON.stringify(register), input.idempotencyKey, requestHash],
     );
     await c.query('update sim_sessions set draft = null, draft_register = null, row_version = row_version + 1, updated_at = now() where id = $1', [run.id]);
     await audit({ organisationId: self.organisation_id, actorUserId: actor.userId, action: 'market.commit', entityType: 'sim_session', entityId: run.id, detail: { period: input.period }, ip: meta.ip }, c);

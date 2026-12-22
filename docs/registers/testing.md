@@ -28,6 +28,13 @@
    - In quarter 2, the facilitator closes the round for the team that has not committed.
    - Checks: axe on four views, no hidden or rival data in pages, no console errors.
 
+6. **Executive roles journey** (`tests/e2e/roles-journey.mjs`). Steps:
+   - A facilitator assigns a chief executive and a finance director to a capstone team.
+   - The finance director sees the Boardroom and Commercial areas as read only, has no commit button and sets a dividend.
+   - The chief executive sees the dividend arrive without a reload and commits.
+   - The finance director's page then shows the results.
+   - Checks: axe on four views, no console errors.
+
 ## Not yet measured
 
 - Core Web Vitals (LCP, INP, CLS) on real hosting.

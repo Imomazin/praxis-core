@@ -27,4 +27,4 @@ Backlog item 8 asks for capstone teams to compete in one market. Each team must 
 - Teams that start after the first round clears cannot join that market, because its size is fixed.
 - A team whose enterprise fails leaves the market. The remaining teams continue, with no further restatement of market size (a limitation).
 - Participants see other teams' names, average prices and an estimate of their share. They never see other teams' decisions, offers in detail, sales or the round record. An API test and the market journey enforce this.
-- Roles within a team and decision rights are still not enforced (backlog item 9).
+- Decision rights within each team follow ADR 0009 (only the chief executive commits a team's quarter).

@@ -156,7 +156,7 @@ export default async function CohortPage({ params }: { params: Promise<{ id: str
                   <tr>
                     <th scope="col">Participant</th>
                     <th scope="col">Joined</th>
-                    <th scope="col">Team</th>
+                    <th scope="col">Team and role</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -167,7 +167,7 @@ export default async function CohortPage({ params }: { params: Promise<{ id: str
                         <div className="tiny muted">{m.email}</div>
                       </th>
                       <td className="small">{dateTime(String(m.joined_at))}</td>
-                      <td>{d.teams.length ? <AssignTeam cohortId={d.cohort.id} userId={m.user_id} teamId={m.team_id} teams={d.teams} label={m.full_name ?? 'participant'} /> : <span className="tiny muted">Create teams first</span>}</td>
+                      <td>{d.teams.length ? <AssignTeam cohortId={d.cohort.id} userId={m.user_id} teamId={m.team_id} teamRole={m.team_role} teams={d.teams} label={m.full_name ?? 'participant'} /> : <span className="tiny muted">Create teams first</span>}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -181,6 +181,9 @@ export default async function CohortPage({ params }: { params: Promise<{ id: str
           <div className="panel stack">
             <h3>Teams {d.teams.length ? <span className="tiny muted">({d.teams.map((t) => t.name).join(', ')})</span> : null}</h3>
             <CreateTeams cohortId={d.cohort.id} />
+            <p className="tiny muted">
+              Executive roles (CORE and CAPSTONE team runs): once a team has a chief executive, each member changes only their own decision areas and only the chief executive commits. Areas of roles nobody holds fall to the chief executive. Without a chief executive, every member can edit everything.
+            </p>
           </div>
         </div>
       </section>

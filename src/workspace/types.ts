@@ -1,3 +1,4 @@
+import type { Rights } from '@/engine/roles';
 import type { ScenarioMeta } from '@/engine/scenario';
 import type { CoreParticipantView, PiParticipantView, CorePublicConfig, PiPublicConfig } from '@/engine/views';
 import type { CoreDecisions } from '@/engine/core/types';
@@ -48,6 +49,8 @@ interface Base {
   finished: boolean;
   /** Shared capstone market: who is in it and who has committed. Never another team's decisions. */
   market?: MarketStatus | null;
+  /** Team decision rights (team runs of CORE and CAPSTONE). Enforced by the server. */
+  rights?: (Rights & { team: { role: string; name: string }[] }) | null;
 }
 export interface MarketStatus {
   status: 'forming' | 'running' | 'completed';
@@ -85,7 +88,8 @@ export type PreviewResponse = { lab: 'core'; preview: PreviewResult } | { lab: '
 
 export interface Adapter {
   mode: 'server' | 'demo';
-  saveDraft(decisions: unknown, register: RegisterDraft[], rowVersion: number): Promise<{ rowVersion: number }>;
+  /** With team roles, the server returns the merged team draft. */
+  saveDraft(decisions: unknown, register: RegisterDraft[], rowVersion: number): Promise<{ rowVersion: number; draft?: unknown; draftRegister?: RegisterDraft[] }>;
   submit(period: number, decisions: unknown, register: RegisterDraft[]): Promise<WorkspaceData>;
   preview(decisions: unknown): Promise<PreviewResponse>;
   /** Re-read the run (server mode): used while a shared-market round waits for other teams. */

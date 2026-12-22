@@ -21,6 +21,19 @@ import { ApiError } from '@/workspace/api';
 import { LineChart } from '@/components/charts';
 import { money, pct, signed, DIFFICULTY_LABEL } from '@/lib/format';
 import { EnterpriseSchematic } from './EnterpriseSchematic';
+import { EXEC_ROLES, mergeSections, sectionOwners } from '@/engine/roles';
+
+const SECTION_LABEL: Record<string, string> = {
+  board: 'Boardroom',
+  intelligence: 'investigations',
+  'core.commercial': 'Commercial',
+  'core.innovation': 'Innovation',
+  'core.operations': 'Operations',
+  'core.supply': 'Supply',
+  'core.people': 'People',
+  'core.finance': 'Finance',
+};
+const describe = (sections: string[]) => sections.map((s) => SECTION_LABEL[s] ?? s).join(', ');
 
 type Room = 'situation' | 'board' | 'functions' | 'intel' | 'campaign' | 'accounts';
 const ACTION_LABEL: Record<ProjectAction, string> = { continue: 'Continue', accelerate: 'Accelerate', pause: 'Pause', resume: 'Resume', cancel: 'Cancel' };
@@ -59,6 +72,18 @@ export function CommandCentre({ initial, adapter }: { initial: CapstoneWorkspace
   const market = data.market ?? null;
   const waiting = Boolean(market?.waiting);
   const canDecide = !finished && !waiting && (data.access === 'owner' || data.access === 'team' || data.access === 'demo');
+  const rights = data.rights?.enforced ? data.rights : null;
+  const canEdit = (section: string) => canDecide && (!rights || rights.sections.includes(section));
+  const canCommit = canDecide && (!rights || rights.canCommit);
+  const roleLabel = rights?.role ? EXEC_ROLES.find((r) => r.id === rights.role)?.label : null;
+  const ownerOf = (section: string) => {
+    const owner = sectionOwners('capstone')[section];
+    return rights?.team.find((t) => t.role === EXEC_ROLES.find((r) => r.id === owner)?.label) ?? rights?.team.find((t) => t.role === 'Chief executive');
+  };
+  const lockReason = (section: string) => {
+    const o = ownerOf(section);
+    return rights?.sections.length ? `Read only: ${o ? `${o.name} (${o.role.toLowerCase()})` : 'another director'} decides this area. Your areas: ${describe(rights.sections)}.` : 'Read only: you have no executive role in this team. Ask your facilitator to assign one.';
+  };
   const qLabel = useCallback((p: number) => {
     const q0 = ent.startQuarter - 1 + (p - 1);
     return `Q${(q0 % 4) + 1} ${ent.startYear + Math.floor(q0 / 4)}`;
@@ -82,6 +107,10 @@ export function CommandCentre({ initial, adapter }: { initial: CapstoneWorkspace
       try {
         const r = await adapter.saveDraft(dd, [rr], rowVersion.current);
         rowVersion.current = r.rowVersion;
+        if (rights && r.draft) {
+          // Take teammates' sections from the server; keep your own (you may have typed since).
+          setD((cur) => mergeSections(r.draft as CapstoneDecisions, cur, rights.sections));
+        }
         setSaveState('saved');
       } catch (e) {
         if (e instanceof ApiError && e.status === 409) setSaveState('conflict');
@@ -91,7 +120,7 @@ export function CommandCentre({ initial, adapter }: { initial: CapstoneWorkspace
         }
       }
     },
-    [adapter, canDecide],
+    [adapter, canDecide, rights],
   );
   const touch = (dd: CapstoneDecisions, rr: RegisterDraft) => {
     if (adapter.mode !== 'server') return;
@@ -130,6 +159,35 @@ export function CommandCentre({ initial, adapter }: { initial: CapstoneWorkspace
       setPreviewing(false);
     }
   };
+
+  // With team roles, follow teammates' sections and the chief executive's commit.
+  const dRef = useRef(d);
+  dRef.current = d;
+  useEffect(() => {
+    if (!rights || finished || waiting || !adapter.reload) return;
+    const from = data.run.currentPeriod;
+    const id = setInterval(async () => {
+      try {
+        const out = (await adapter.reload!()) as CapstoneWorkspaceData;
+        if (out.run.currentPeriod > from || out.market?.waiting) {
+          setData(out);
+          setD(out.draft);
+          rowVersion.current = out.run.rowVersion;
+          if (out.run.currentPeriod > from) {
+            setRevealed(true);
+            setRoom('situation');
+            setAnnounce(`The chief executive committed. ${qLabel(from + 1)} results are in.`);
+          }
+        } else if (out.draft) {
+          setD(mergeSections(out.draft, dRef.current, rights.sections));
+          if (!rights.canCommit) setReg(out.draftRegister[0] ?? { category: 'integrated', action: {} });
+        }
+      } catch {
+        /* the next tick retries */
+      }
+    }, 6000);
+    return () => clearInterval(id);
+  }, [rights, finished, waiting, adapter, data.run.currentPeriod, qLabel]);
 
   // While waiting for other teams, re-read the run until the round clears.
   useEffect(() => {
@@ -231,6 +289,7 @@ export function CommandCentre({ initial, adapter }: { initial: CapstoneWorkspace
             <span className="cmd-chip"><span className="dot cmd-pulse" aria-hidden="true" />{finished ? 'Campaign complete' : `Deciding ${qLabel(next)}`}</span>
             {week ? <span className="cmd-chip">Week {week.week} of 12 · {week.title}</span> : null}
             <span className="cmd-chip">{DIFFICULTY_LABEL[run.difficulty]}</span>
+            {rights ? <span className="cmd-chip">Your role: {roleLabel ?? 'none assigned'}</span> : null}
             {adapter.mode === 'server' && canDecide ? (
               <span className={`cmd-chip ${saveState === 'conflict' ? 'crit' : saveState === 'saved' ? 'good' : ''}`}>
                 {saveState === 'saved' ? '✓ Draft saved' : saveState === 'saving' ? 'Saving…' : saveState === 'conflict' ? '✕ Edited elsewhere: reload' : 'Unsaved changes'}
@@ -305,6 +364,7 @@ export function CommandCentre({ initial, adapter }: { initial: CapstoneWorkspace
 
         {room === 'board' ? (
           <div className="stack-lg">
+            {rights && !canEdit('board') && canDecide ? <p className="notice small" role="note">{lockReason('board')}</p> : null}
             <section className="panel stack" aria-labelledby="posture-h">
               <div className="panel-head">
                 <h2 id="posture-h" style={{ fontSize: 18 }}>Competitive posture</h2>
@@ -315,7 +375,7 @@ export function CommandCentre({ initial, adapter }: { initial: CapstoneWorkspace
                 <legend className="sr-only">Competitive posture</legend>
                 {config.postures.map((p) => (
                   <label key={p.id} className="cmd-option">
-                    <input type="radio" name="posture" value={p.id} checked={d.board.posture === p.id} disabled={!canDecide} onChange={() => update((x) => void (x.board.posture = p.id as Posture))} />
+                    <input type="radio" name="posture" value={p.id} checked={d.board.posture === p.id} disabled={!canEdit('board')} onChange={() => update((x) => void (x.board.posture = p.id as Posture))} />
                     <span className="t">{p.name}</span>
                     <span className="s">{p.summary}</span>
                     <span className="s"><strong>Board expects:</strong> {p.boardExpectation}</span>
@@ -362,7 +422,7 @@ export function CommandCentre({ initial, adapter }: { initial: CapstoneWorkspace
                         <span className="tiny muted">{why}</span>
                       ) : (
                         <label className="row small" style={{ gap: 8 }}>
-                          <input type="checkbox" checked={on} disabled={!canDecide} onChange={(e) => update((x) => void (x.board.propose = e.target.checked ? [...x.board.propose, i.id] : x.board.propose.filter((y) => y !== i.id)))} />
+                          <input type="checkbox" checked={on} disabled={!canEdit('board')} onChange={(e) => update((x) => void (x.board.propose = e.target.checked ? [...x.board.propose, i.id] : x.board.propose.filter((y) => y !== i.id)))} />
                           Propose to the board this quarter
                         </label>
                       )}
@@ -395,7 +455,7 @@ export function CommandCentre({ initial, adapter }: { initial: CapstoneWorkspace
                             <td className="num">{money(p.spent, cur, { compact: true })} / {money(p.plannedBudget, cur, { compact: true })}</td>
                             <td className="num">{Math.max(0, elapsed)} / {p.plannedQuarters}</td>
                             <td>
-                              {live && canDecide ? (
+                              {live && canEdit('board') ? (
                                 <select className="select" aria-label={`Sponsor decision for ${p.name}`} value={d.board.projects[p.id] ?? 'continue'} onChange={(e) => update((x) => void (x.board.projects[p.id] = e.target.value as ProjectAction))}>
                                   {(p.status === 'paused' ? (['resume', 'continue', 'cancel'] as ProjectAction[]) : (['continue', 'accelerate', 'pause', 'cancel'] as ProjectAction[])).map((a) => (
                                     <option key={a} value={a}>{a === 'continue' && p.status === 'paused' ? 'Stay paused' : ACTION_LABEL[a]}</option>
@@ -430,6 +490,17 @@ export function CommandCentre({ initial, adapter }: { initial: CapstoneWorkspace
               reg={reg}
               setReg={updateReg}
               capacityNote="In the capstone, new capacity comes only from board-approved initiatives (see the Boardroom)."
+              locked={
+                rights
+                  ? {
+                      sections: new Set([
+                        ...['commercial', 'operations', 'supply', 'people', 'innovation', 'finance'].filter((s) => !canEdit(`core.${s}`)),
+                        ...(rights.canCommit ? [] : ['reasoning']),
+                      ]),
+                      reason: (s) => (s === 'reasoning' ? 'Read only: the chief executive keeps the team’s decision record. Discuss your reasoning with them.' : lockReason(`core.${s}`)),
+                    }
+                  : undefined
+              }
             />
           </section>
         ) : null}
@@ -455,7 +526,7 @@ export function CommandCentre({ initial, adapter }: { initial: CapstoneWorkspace
                       </div>
                       <h3 style={{ fontSize: 14.5, margin: 0 }}>{i.title}</h3>
                       <p>{i.body}</p>
-                      {i.cost > 0 && canDecide ? (
+                      {i.cost > 0 && canEdit('intelligence') ? (
                         <label className="row small" style={{ gap: 8 }}>
                           <input type="checkbox" checked={on} disabled={!afford} onChange={(e) => update((x) => void (x.intelligence.investigate = e.target.checked ? [...x.intelligence.investigate, i.id] : x.intelligence.investigate.filter((y) => y !== i.id)))} />
                           {i.related?.projectId ? 'Commission an independent audit' : 'Investigate'} · {i.cost} attention point{i.cost === 1 ? '' : 's'}
@@ -551,9 +622,13 @@ export function CommandCentre({ initial, adapter }: { initial: CapstoneWorkspace
                   {previewing ? <span className="spinner" aria-hidden="true" /> : null}Preview {qLabel(next)}
                 </button>
               ) : null}
-              <button type="button" className="btn btn-lab" onClick={() => (d.board.posture ? setConfirming(true) : (setRoom('board'), setError('Commit to a competitive posture in the Boardroom before the first quarter.')))}>
-                Review and commit {qLabel(next)}
-              </button>
+              {canCommit ? (
+                <button type="button" className="btn btn-lab" onClick={() => (d.board.posture ? setConfirming(true) : (setRoom('board'), setError('Commit to a competitive posture in the Boardroom before the first quarter.')))}>
+                  Review and commit {qLabel(next)}
+                </button>
+              ) : (
+                <span className="small" role="note">Your areas save automatically. {rights?.team.find((t) => t.role === 'Chief executive')?.name ?? 'The chief executive'} commits the quarter.</span>
+              )}
               </div>
             )}
           </div>

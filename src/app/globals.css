@@ -551,3 +551,7 @@ details.disclosure > summary::-webkit-details-marker { display: none; }
   .method-grid { grid-template-columns: minmax(0, 220px) minmax(0, 1fr); }
   .method-toc { position: sticky; top: 80px; }
 }
+
+/* Read-only decision areas (team roles): a plain container whose controls the browser disables. */
+.bare-fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+.bare-fieldset:disabled :is(input, select, textarea) { border-style: dashed; cursor: not-allowed; }

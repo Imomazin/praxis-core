@@ -41,6 +41,7 @@ import type { CapstoneConfig, CapstoneState } from '@/engine/capstone/types';
 import { assertNever } from '@/engine/registry';
 import { confidenceBand, stepCapstone } from '@/engine/capstone/model';
 import { previewCapstone, capstoneCounterfactual, type CapstoneBranchInput } from '@/engine/capstone/analysis';
+import { rightsOf, draftUnderRights, commitUnderRights } from './rights';
 import { joinMarket, marketContexts, marketStatus, previewMarket, submitToMarket } from './markets';
 
 export interface RunRow {
@@ -277,6 +278,7 @@ export async function getRun(actor: Actor, runId: string) {
     injections: access === 'facilitator' ? await q('select event_id, queued_for, created_at from sim_injections where session_id = $1 order by created_at', [run.id]) : [],
     finished,
     market: run.market_id ? await marketStatus(run.market_id, access === 'facilitator' ? null : run.id) : null,
+    rights: await rightsOf(facilitator ? null : actor, run),
   };
   if (access === 'facilitator') return { ...base, instructor: instructorLens(run.lab, version.config, run.state) };
   return base;
@@ -361,16 +363,25 @@ export async function saveDraft(actor: Actor, runId: string, input: { decisions:
     const { run, access } = await loadRun(actor, runId, { lock: true, db: c });
     if (!isParticipant(access)) throw forbidden('Only participants can edit decisions.');
     if (run.status !== 'active') throw conflict('This run has finished.');
-    if (run.row_version !== input.expectedRowVersion) {
+    const rights = await rightsOf(actor, run, c);
+    let decisions = input.decisions;
+    let register = input.register;
+    if (rights?.enforced) {
+      // Each role changes only its own sections, on top of the latest draft: no lost updates between roles.
+      const version = await getScenarioVersion(run.scenario_version_id, c);
+      decisions = draftUnderRights(rights, run.draft ?? defaultsFor(run.lab, version.config, run.state), input.decisions);
+      // The chief executive keeps the team's decision record.
+      if (!rights.canCommit) register = run.draft_register ?? [];
+    } else if (run.row_version !== input.expectedRowVersion) {
       throw conflict('Someone else changed these decisions. Reload to see the latest version.', { rowVersion: run.row_version });
     }
     const r = await one<{ row_version: number; draft_updated_at: string }>(
       `update sim_sessions set draft = $2, draft_register = $3, draft_updated_by = $4, draft_updated_at = now(), row_version = row_version + 1, updated_at = now()
         where id = $1 returning row_version, draft_updated_at`,
-      [run.id, JSON.stringify(input.decisions ?? null), JSON.stringify(input.register ?? []), actor.userId],
+      [run.id, JSON.stringify(decisions ?? null), JSON.stringify(register ?? []), actor.userId],
       c,
     );
-    return { rowVersion: r!.row_version, draftUpdatedAt: r!.draft_updated_at };
+    return { rowVersion: r!.row_version, draftUpdatedAt: r!.draft_updated_at, ...(rights?.enforced ? { draft: decisions, draftRegister: register } : {}) };
   });
 }
 
@@ -408,11 +419,12 @@ export async function submitPeriod(actor: Actor, runId: string, input: SubmitInp
     }
 
     const version = await getScenarioVersion(run.scenario_version_id, c);
+    const decisions = commitUnderRights(await rightsOf(actor, run, c), run.draft ?? defaultsFor(run.lab, version.config, run.state), input.decisions);
     const injections = await q<{ event_id: string }>('select event_id from sim_injections where session_id = $1 and queued_for = $2 order by created_at', [run.id, input.period], c);
     const injected = injections.map((i) => i.event_id);
     let next: AnyState;
     try {
-      next = stepState(run.lab, version.config, run.state, input.decisions, injected);
+      next = stepState(run.lab, version.config, run.state, decisions, injected);
     } catch (e) {
       throw badRequest(e instanceof Error ? e.message : 'The decisions could not be applied.');
     }

@@ -1,4 +1,5 @@
 'use client';
+import { EXEC_ROLES, mergeSections, sectionOwners } from '@/engine/roles';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import type { CoreDecisions, PeriodRecord, WorkforcePool } from '@/engine/core/types';
@@ -51,6 +52,9 @@ export function CoreWorkspace({ initial, adapter }: { initial: CoreWorkspaceData
   const H = view.history;
   const finished = data.finished;
   const canDecide = !finished && (data.access === 'owner' || data.access === 'team' || data.access === 'demo');
+  const rights = data.rights?.enforced ? data.rights : null;
+  const canCommit = !rights || rights.canCommit;
+  const ceoName = rights?.team.find((t) => t.role === 'Chief executive')?.name ?? 'The chief executive';
   const nextPeriod = view.period + 1;
   const labels = useMemo(() => Array.from({ length: view.totalPeriods }, (_, i) => quarterLabel(config.startYear, config.startQuarter, i + 1)), [config, view.totalPeriods]);
   const rec: PeriodRecord | undefined = selected ? H[selected - 1] : H.at(-1);
@@ -65,6 +69,7 @@ export function CoreWorkspace({ initial, adapter }: { initial: CoreWorkspaceData
       try {
         const r = await adapter.saveDraft(dd, [rr], rowVersion.current);
         rowVersion.current = r.rowVersion;
+        if (rights && r.draft) setD((cur) => mergeSections(r.draft as CoreDecisions, cur, rights.sections));
         setSaveState('saved');
       } catch (e) {
         if (e instanceof ApiError && e.status === 409) setSaveState('conflict');
@@ -74,8 +79,29 @@ export function CoreWorkspace({ initial, adapter }: { initial: CoreWorkspaceData
         }
       }
     },
-    [adapter, canDecide],
+    [adapter, canDecide, rights],
   );
+  // With team roles, follow teammates' areas and the chief executive's commit.
+  const dRef = useRef(d);
+  dRef.current = d;
+  useEffect(() => {
+    if (!rights || finished || !adapter.reload) return;
+    const from = data.run.currentPeriod;
+    const id = setInterval(async () => {
+      try {
+        const out = (await adapter.reload!()) as CoreWorkspaceData;
+        if (out.run.currentPeriod > from) {
+          setData(out);
+          setD(out.draft);
+          rowVersion.current = out.run.rowVersion;
+          setAnnounce('The chief executive committed the quarter.');
+        } else if (out.draft) setD(mergeSections(out.draft, dRef.current, rights.sections));
+      } catch {
+        /* the next tick retries */
+      }
+    }, 6000);
+    return () => clearInterval(id);
+  }, [rights, finished, adapter, data.run.currentPeriod]);
   const touch = (dd: CoreDecisions, rr: RegisterDraft) => {
     setPreview(null);
     if (adapter.mode !== 'server') return;
@@ -261,7 +287,28 @@ export function CoreWorkspace({ initial, adapter }: { initial: CoreWorkspaceData
               )
             ) : null}
 
-            {tab === 'decide' && canDecide ? <CoreDecisionForm d={d} update={update} data={data} reg={reg} setReg={updateReg} /> : null}
+            {tab === 'decide' && canDecide ? (
+              <CoreDecisionForm
+                d={d}
+                update={update}
+                data={data}
+                reg={reg}
+                setReg={updateReg}
+                locked={
+                  rights
+                    ? {
+                        sections: new Set([...['commercial', 'operations', 'supply', 'people', 'innovation', 'finance'].filter((s) => !rights.sections.includes(s)), ...(rights.canCommit ? [] : ['reasoning'])]),
+                        reason: (s) => {
+                          if (s === 'reasoning') return 'Read only: the chief executive keeps the team’s decision record.';
+                          const ownerLabel = EXEC_ROLES.find((r) => r.id === sectionOwners('core')[s])?.label;
+                          const o = rights.team.find((t) => t.role === ownerLabel) ?? rights.team.find((t) => t.role === 'Chief executive');
+                          return rights.sections.length ? `Read only: ${o ? `${o.name} (${o.role.toLowerCase()})` : 'another director'} decides this area.` : 'Read only: you have no executive role in this team. Ask your facilitator to assign one.';
+                        },
+                      }
+                    : undefined
+                }
+              />
+            ) : null}
 
             {tab === 'statements' ? (
               rec ? (
@@ -296,7 +343,8 @@ export function CoreWorkspace({ initial, adapter }: { initial: CoreWorkspaceData
                 ) : null}
                 <p className="small muted">Once committed, the quarter runs and cannot be undone. Your decisions and reasoning enter the decision register.</p>
                 {!reg.rationale?.trim() ? <p className="small notice notice-info">No rationale recorded yet. You can commit without one, but your reasoning will be assessed as absent for this quarter.</p> : null}
-                {confirming ? (
+                {rights ? <p className="small">Your role: <strong>{EXEC_ROLES.find((r) => r.id === rights.role)?.label ?? 'none assigned'}</strong>. {canCommit ? 'You commit the quarter for the team.' : `Your areas save automatically; ${ceoName} commits the quarter.`}</p> : null}
+                {!canCommit ? null : confirming ? (
                   <div className="row">
                     <button type="button" className="btn btn-lab" onClick={commit} disabled={busy !== null}>
                       {busy === 'submit' ? <span className="spinner" aria-hidden="true" /> : null}
@@ -384,6 +432,7 @@ export function CoreDecisionForm({
   reg,
   setReg,
   capacityNote,
+  locked,
 }: {
   d: CoreDecisions;
   update: (fn: (x: CoreDecisions) => void) => void;
@@ -392,6 +441,8 @@ export function CoreDecisionForm({
   setReg: (r: RegisterDraft) => void;
   /** When set, direct capacity orders are replaced by this explanation (capacity comes from elsewhere). */
   capacityNote?: string;
+  /** Decision areas this member may not change (team roles). The server enforces this; here they are read-only. */
+  locked?: { sections: ReadonlySet<string>; reason: (section: string) => string };
 }) {
   const { config, view } = data;
   const cur = config.currencySymbol;
@@ -417,6 +468,13 @@ export function CoreDecisionForm({
           { id: 'reasoning', label: 'Reasoning' },
         ]}
       />
+      {locked?.sections.has(section) ? (
+        <p className="notice small" role="note">
+          {locked.reason(section)}
+        </p>
+      ) : null}
+      <fieldset className="bare-fieldset stack-lg" disabled={locked?.sections.has(section) ?? false}>
+      <legend className="sr-only">{section} decisions</legend>
       {section === 'commercial' ? (
         <div className="stack-lg">
           {config.products.map((p) => {
@@ -642,6 +700,7 @@ export function CoreDecisionForm({
       ) : null}
 
       {section === 'reasoning' ? <RegisterForm value={reg} onChange={setReg} category="integrated" predictionMetrics={PREDICTION_METRICS} /> : null}
+      </fieldset>
       {section !== 'reasoning' ? (
         <p className="small muted">
           Record why: the <button type="button" className="link-btn" onClick={() => setSection('reasoning')}>Reasoning</button> section captures your rationale, assumptions and predictions before the quarter runs.

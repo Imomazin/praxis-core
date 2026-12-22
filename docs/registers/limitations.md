@@ -16,7 +16,7 @@
 
 - **OPERATIONS:** Saved runs and cohorts are supported. Team editing and moderated assessment are not. All three illustrative scenarios share a single-product assembly model. No age-dependent backlogs, food expiry, multi-product BOM, revenue accounting or validated lifecycle carbon inventory. Export the JSON before leaving the page.
 - **Capstone (Kestrel):**
-  - Shared markets (ADR 0008): the market size is fixed when the first round clears, so late teams cannot join. A failed team leaves without the market being resized. Previews assume rivals repeat their last offer, and branches hold rivals fixed (open loop). Decision rights within a team are not enforced.
+  - Shared markets (ADR 0008): the market size is fixed when the first round clears, so late teams cannot join. A failed team leaves without the market being resized. Previews assume rivals repeat their last offer, and branches hold rivals fixed (open loop).
   - Previews cover one quarter and use a generic reference-class prior for initiatives. Branches are open-loop and change board decisions only. There is no attribution or luck analysis.
   - Cumulative economic profit over eight quarters understates capability built late; there is no terminal-value measure.
   - The parameters are illustrative and not empirically calibrated (see `docs/scenarios/capstone-kestrel.md`).

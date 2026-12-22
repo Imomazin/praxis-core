@@ -12,7 +12,7 @@ The status vocabulary follows mandate Part V3. Items are executed in this order 
 | 6 | Operations into the institutional registry | 4 | Browser verified locally (no migration needed: the DB check already allowed `operations`) | Deploy to staging; then multi-site networks (E5) |
 | 7 | Capstone previews and counterfactuals (server-side, hidden-state safe) | 2 | Browser verified locally | Deploy to staging; later a capstone luck analysis |
 | 8 | Shared market clearing for capstone teams | 3 | Browser verified locally; migration 0004 applied to the staging branch (not production) | Verify on the staging deployment once item 2 is done; then executive roles (item 9) |
-| 9 | Executive roles with server-enforced decision rights | 3 | Not started | Role-to-section map enforced in `saveDraft` and `commitDecision` |
+| 9 | Executive roles with server-enforced decision rights | 3 | Browser verified locally (no migration needed) | Deploy to staging and verify; then assessment and moderation (item 10) |
 | 10 | Assessment and moderation workflow | 3 | Suggested scores only | Data model for marks, second marking, moderation and release |
 | 11 | Instructor-editable campaign weeks and resources | 3 | Not started | Versioned campaign config in the DB |
 | 12 | Password reset, email verification, account deletion | 0/3 | Not started | Needs an approved email provider |

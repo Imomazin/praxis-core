@@ -57,7 +57,7 @@ export const assignmentBody = z.object({
   closesAt: z.string().datetime().nullable().optional(),
 });
 export const teamsBody = z.object({ names: z.array(z.string().trim().min(1).max(80)).min(1).max(50) });
-export const teamMemberBody = z.object({ userId: z.string().uuid(), teamId: z.string().uuid().nullable(), teamRole: z.string().max(80).optional() });
+export const teamMemberBody = z.object({ userId: z.string().uuid(), teamId: z.string().uuid().nullable(), teamRole: z.string().max(80).nullable().optional() });
 export const injectionBody = z
   .object({ runId: z.string().uuid().optional(), assignmentId: z.string().uuid().optional(), eventId: z.string().max(80), note: z.string().max(500).optional() })
   .refine((v) => Boolean(v.runId) !== Boolean(v.assignmentId), 'Give either runId or assignmentId.');

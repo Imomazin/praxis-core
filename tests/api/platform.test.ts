@@ -275,6 +275,80 @@ describe.skipIf(!safe)('platform (database)', () => {
     });
   });
 
+  describe('executive roles and decision rights', () => {
+    it('lets each director change only their own areas and only the chief executive commit', async () => {
+      const fac = await newUser('Sol');
+      const ceo = await newUser('Tam');
+      const fin = await newUser('Uma');
+      const ops = await newUser('Vic');
+      const inst = await cohorts.createInstitution(fac.actor, { name: 'Roles Institute' });
+      const facActor = inst.actor!;
+      const cohort = await cohorts.createCohort(facActor, { organisationId: inst.id, name: 'Board cohort' });
+      const asg = await cohorts.createAssignment(facActor, cohort.id, { scenarioKey: 'capstone-kestrel', difficulty: 'intermediate', mode: 'team' });
+      const [team, other] = (await cohorts.createTeams(facActor, cohort.id, { names: ['Helios', 'Nyx'] })) as { id: string }[];
+      for (const u of [ceo, fin, ops]) {
+        await cohorts.joinCohort(u.actor, { joinCode: cohort.join_code });
+        await cohorts.assignTeam(facActor, cohort.id, { userId: u.actor.userId, teamId: team.id });
+      }
+      const [aCeo, aFin, aOps] = await Promise.all([ceo, fin, ops].map(async (u) => (await auth.loadActor(u.actor.userId))!));
+      const { id: runId } = await runs.createRun(aFin, { assignmentId: asg.id });
+      // No chief executive yet: everyone edits everything, as before.
+      expect((await runs.getRun(aFin, runId)).rights).toMatchObject({ enforced: false, canCommit: true });
+
+      await cohorts.assignTeam(facActor, cohort.id, { userId: ceo.actor.userId, teamId: team.id, teamRole: 'chief-executive' });
+      await cohorts.assignTeam(facActor, cohort.id, { userId: fin.actor.userId, teamId: team.id, teamRole: 'Finance director' });
+      await expect(cohorts.assignTeam(facActor, cohort.id, { userId: ops.actor.userId, teamId: team.id, teamRole: 'chief-executive' })).rejects.toMatchObject({ status: 409 });
+      await expect(cohorts.assignTeam(facActor, cohort.id, { userId: ops.actor.userId, teamId: team.id, teamRole: 'Treasurer' })).rejects.toMatchObject({ status: 400 });
+      // Changing only the team (same team) keeps the role.
+      await cohorts.assignTeam(facActor, cohort.id, { userId: fin.actor.userId, teamId: team.id });
+
+      const rFin = await runs.getRun(aFin, runId);
+      expect(rFin.rights).toMatchObject({ enforced: true, role: 'finance', sections: ['core.finance'], canCommit: false });
+      const rCeo = await runs.getRun(aCeo, runId);
+      // Operations has no holder, so it falls to the chief executive.
+      expect(rCeo.rights!.sections).toEqual(expect.arrayContaining(['board', 'intelligence', 'core.operations', 'core.commercial']));
+      expect(rCeo.rights!.sections).not.toContain('core.finance');
+      expect((await runs.getRun(aOps, runId)).rights).toMatchObject({ enforced: true, role: null, sections: [], canCommit: false });
+
+      type D = { core: { finance: { dividend: number }; commercial: { products: Record<string, { price: number }> } }; board: { posture: string | null } };
+      const base = rFin.draft as D;
+      const pid = Object.keys(base.core.commercial.products)[0];
+      const origPrice = base.core.commercial.products[pid].price;
+      // The finance director sets a dividend and also tries to change a price: only the dividend is stored.
+      const tamper = structuredClone(base);
+      tamper.core.finance.dividend = 12345;
+      tamper.core.commercial.products[pid].price = origPrice * 2;
+      const saved = await runs.saveDraft(aFin, runId, { decisions: tamper, register: [{ category: 'integrated', action: {}, rationale: 'not mine to write' }], expectedRowVersion: rFin.run.rowVersion });
+      expect((saved as { draft: D }).draft.core.finance.dividend).toBe(12345);
+      expect((saved as { draft: D }).draft.core.commercial.products[pid].price).toBe(origPrice);
+      // The chief executive saves from a stale copy: no conflict, and the dividend survives.
+      const ceoDraft = structuredClone(base);
+      ceoDraft.board.posture = 'cost';
+      ceoDraft.core.finance.dividend = 0;
+      await runs.saveDraft(aCeo, runId, { decisions: ceoDraft, register: [{ category: 'integrated', action: {}, rationale: 'Cost leadership' }], expectedRowVersion: rCeo.run.rowVersion });
+      const merged = (await runs.getRun(aCeo, runId)).draft as D;
+      expect(merged.board.posture).toBe('cost');
+      expect(merged.core.finance.dividend).toBe(12345);
+      expect((await runs.getRun(aCeo, runId)).draftRegister).toEqual([expect.objectContaining({ rationale: 'Cost leadership' })]);
+      // A member without a role cannot change anything; only the chief executive commits.
+      await expect(runs.saveDraft(aOps, runId, { decisions: base, register: [], expectedRowVersion: 0 })).rejects.toMatchObject({ status: 403 });
+      await expect(runs.submitPeriod(aFin, runId, { period: 1, decisions: merged, register: [], idempotencyKey: 'fin-1' })).rejects.toMatchObject({ status: 403 });
+      // The chief executive's request cannot override finance either.
+      const forged = structuredClone(merged);
+      forged.core.finance.dividend = 0;
+      const out = await runs.submitPeriod(aCeo, runId, { period: 1, decisions: forged, register: [], idempotencyKey: 'ceo-1' });
+      expect(out.run.currentPeriod).toBe(1);
+      const committed = await db.q<{ decisions: { core: { finance: { dividend: number } } }; submitted_by: string }>('select decisions, submitted_by from sim_decisions where session_id = $1 and period = 1', [runId]);
+      expect(committed[0].decisions.core.finance.dividend).toBe(12345);
+      expect(committed[0].submitted_by).toBe(ceo.actor.userId);
+      // Moving a member to another team clears their role.
+      await cohorts.assignTeam(facActor, cohort.id, { userId: fin.actor.userId, teamId: other.id });
+      expect((await db.q<{ team_role: string | null }>('select team_role from cohort_members where user_id = $1', [fin.actor.userId]))[0].team_role).toBeNull();
+      const actions = (await db.q<{ action: string }>('select action from audit_log where organisation_id = $1', [inst.id])).map((x) => x.action);
+      expect(actions).toContain('team.assign');
+    });
+  });
+
   describe('PRAXIS CAPSTONE shared market', () => {
     it('clears rounds only when every team has committed, replays each team exactly and keeps teams apart', async () => {
       const fac = await newUser('Nia');

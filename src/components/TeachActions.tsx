@@ -1,4 +1,5 @@
 'use client';
+import { EXEC_ROLES, parseRole } from '@/engine/roles';
 import { LAB_LABEL, type LabKey } from '@/engine/labs';
 import { useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
@@ -206,8 +207,9 @@ export function CreateTeams({ cohortId }: { cohortId: string }) {
   );
 }
 
-export function AssignTeam({ cohortId, userId, teamId, teams, label }: { cohortId: string; userId: string; teamId: string | null; teams: { id: string; name: string }[]; label: string }) {
+export function AssignTeam({ cohortId, userId, teamId, teamRole, teams, label }: { cohortId: string; userId: string; teamId: string | null; teamRole?: string | null; teams: { id: string; name: string }[]; label: string }) {
   const { busy, run, note } = useAction();
+  const role = parseRole(teamRole);
   return (
     <span className="stack" style={{ gap: 4 }}>
       <label className="sr-only" htmlFor={`team-${userId}`}>
@@ -228,6 +230,28 @@ export function AssignTeam({ cohortId, userId, teamId, teams, label }: { cohortI
           </option>
         ))}
       </select>
+      {teamId ? (
+        <>
+          <label className="sr-only" htmlFor={`role-${userId}`}>
+            Executive role for {label}
+          </label>
+          <select
+            id={`role-${userId}`}
+            className="select"
+            style={{ minWidth: 160 }}
+            disabled={busy}
+            value={role ?? ''}
+            onChange={(e) => run(async () => void (await api(`/api/cohorts/${cohortId}/teams/members`, { method: 'PUT', json: { userId, teamId, teamRole: e.target.value || null } })))}
+          >
+            <option value="">No executive role</option>
+            {EXEC_ROLES.map((r) => (
+              <option key={r.id} value={r.id}>
+                {r.label}
+              </option>
+            ))}
+          </select>
+        </>
+      ) : null}
       {note}
     </span>
   );

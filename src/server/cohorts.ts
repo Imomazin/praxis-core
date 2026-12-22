@@ -13,6 +13,7 @@ import { audit } from './audit';
 import { hasOrgRole, loadActor, type Actor } from './auth';
 import { ensureLibraryVersion, getScenarioVersion } from './scenarios';
 import { headline, loadRun, type RunRow } from './runs';
+import { EXEC_ROLES, parseRole } from '@/engine/roles';
 import { createMarket, marketForAssignment, marketStatus } from './markets';
 import { instructorEvents, assertNever, type AnyState, type LabKey } from '@/engine/registry';
 import type { CapstoneState } from '@/engine/capstone/types';
@@ -147,16 +148,30 @@ export async function createTeams(actor: Actor, cohortId: string, input: { names
   return q('select id, name from teams where cohort_id = $1 order by name', [cohort.id]);
 }
 
-export async function assignTeam(actor: Actor, cohortId: string, input: { userId: string; teamId: string | null; teamRole?: string }) {
+export async function assignTeam(actor: Actor, cohortId: string, input: { userId: string; teamId: string | null; teamRole?: string | null }) {
   const cohort = await cohortFor(actor, cohortId);
   requireFacilitator(actor, cohort.organisation_id);
-  if (input.teamId) {
-    const t = await one('select 1 from teams where id = $1 and cohort_id = $2', [input.teamId, cohort.id]);
-    if (!t) throw notFound('Team not found in this cohort.');
-  }
-  const r = await q('update cohort_members set team_id = $3, team_role = $4 where cohort_id = $1 and user_id = $2 and role = $5 returning id', [cohort.id, input.userId, input.teamId, input.teamRole ?? null, 'participant']);
-  if (!r.length) throw notFound('That participant is not in this cohort.');
-  return { ok: true };
+  return tx(async (c) => {
+    if (input.teamId) {
+      // Lock the team so two concurrent assignments cannot both take the same role.
+      const t = await one('select 1 from teams where id = $1 and cohort_id = $2 for update', [input.teamId, cohort.id], c);
+      if (!t) throw notFound('Team not found in this cohort.');
+    }
+    const current = await one<{ team_id: string | null; team_role: string | null }>("select team_id, team_role from cohort_members where cohort_id = $1 and user_id = $2 and role = 'participant'", [cohort.id, input.userId], c);
+    if (!current) throw notFound('That participant is not in this cohort.');
+    // An omitted role keeps the member's role while they stay in the same team; moving team clears it.
+    const role = input.teamRole !== undefined ? (input.teamRole?.trim() ? input.teamRole.trim() : null) : current.team_id === input.teamId ? current.team_role : null;
+    if (role && !input.teamId) throw badRequest('Place the participant in a team before giving them a role.');
+    const exec = parseRole(role);
+    if (role && !exec) throw badRequest(`Unknown role. Use one of: ${EXEC_ROLES.map((r) => r.label).join(', ')}.`);
+    if (exec) {
+      const others = await q<{ team_role: string | null }>("select team_role from cohort_members where team_id = $1 and user_id <> $2 and role = 'participant'", [input.teamId, input.userId], c);
+      if (others.some((o) => parseRole(o.team_role) === exec)) throw conflict(`Someone in this team is already the ${EXEC_ROLES.find((r) => r.id === exec)!.label.toLowerCase()}.`);
+    }
+    await c.query("update cohort_members set team_id = $3, team_role = $4 where cohort_id = $1 and user_id = $2 and role = 'participant'", [cohort.id, input.userId, input.teamId, exec]);
+    await audit({ organisationId: cohort.organisation_id, actorUserId: actor.userId, action: 'team.assign', entityType: 'cohort', entityId: cohort.id, detail: { userId: input.userId, teamId: input.teamId, role: exec } }, c);
+    return { ok: true };
+  });
 }
 
 // ---------------------------------------------------------------------------
