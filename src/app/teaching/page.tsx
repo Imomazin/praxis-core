@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { currentActor } from '@/server/actor';
+import { health } from '@/server/health';
 
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = { title: 'For instructors' };
@@ -8,14 +9,14 @@ export const metadata: Metadata = { title: 'For instructors' };
 const STEPS: [string, string][] = [
   ['Create a teaching workspace', 'Sign in and open the command centre. A workspace holds your cohorts and their data; you are its administrator.'],
   ['Create a cohort and share the code', 'Each cohort has an eight-character join code. Participants create an account and enter it on their dashboard.'],
-  ['Assign a scenario', 'Choose the scenario, the difficulty and whether participants play individually or as teams. Every run in an assignment shares one seed, so everyone faces the same world and results are comparable.'],
+  ['Assign a scenario', 'Choose the scenario, the difficulty and whether participants play individually or as teams. Assignments can use shared seeds or a shared capstone market. Team-private outcomes may differ while market conditions are shared.'],
   ['Monitor with the hidden position in view', 'The command centre shows each run’s progress beside what participants cannot see: the true project status, competitor shares, threat levels and the credibility gap.'],
   ['Inject events', 'Queue an instructor event into one run or a whole assignment. It takes effect in the next period and is recorded, so runs remain exactly replayable.'],
   ['Debrief and export', 'When runs end, each participant’s debrief reveals what was hidden, attributes results to decisions and separates decision quality from luck. Export results and register completeness as CSV for your own records.'],
 ];
 
 export default async function Teaching() {
-  const actor = await currentActor();
+  const [actor, { ready }] = await Promise.all([currentActor(), health()]);
   const teaches = actor?.memberships.some((m) => !m.isPersonal && (m.role === 'facilitator' || m.role === 'admin'));
   return (
     <div className="wrap" style={{ paddingTop: 48, paddingBottom: 80 }}>
@@ -41,7 +42,9 @@ export default async function Teaching() {
         <aside className="stack-lg">
           <div className="panel stack">
             <h2 style={{ fontSize: 20 }}>Get started</h2>
-            {teaches ? (
+            {!ready ? (
+              <p className="notice notice-warning">Institutional features are not ready on this deployment. <Link href="/status">Check status</Link>.</p>
+            ) : teaches ? (
               <Link className="btn btn-primary" href="/teach">
                 Open the command centre
               </Link>
@@ -66,8 +69,8 @@ export default async function Teaching() {
             <ul>
               <li>LMS integration (LTI) and grade passback</li>
               <li>Single sign-on for institutions</li>
-              <li>Role-restricted team editing and live presence</li>
-              <li>Moderation workflow and grade release</li>
+              <li>Live team presence; CORE and CAPSTONE have executive roles</li>
+              <li>Grade passback and per-dimension official marks</li>
               <li>Authoring your own scenarios</li>
             </ul>
             <p>

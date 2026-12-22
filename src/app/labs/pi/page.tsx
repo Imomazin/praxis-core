@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { CATALOGUE } from '@/engine/registry';
 import { currentActor } from '@/server/actor';
+import { health } from '@/server/health';
 import { LabHero } from '@/components/LabHero';
 import { ScenarioList } from '@/components/ScenarioList';
 
@@ -19,7 +20,8 @@ const AREAS = [
 ];
 
 export default async function PiLab() {
-  const signedIn = Boolean(await currentActor());
+  const [actor, { ready }] = await Promise.all([currentActor(), health()]);
+  const signedIn = Boolean(actor);
   const entries = CATALOGUE.filter((e) => e.lab === 'pi');
   return (
     <>
@@ -62,7 +64,7 @@ export default async function PiLab() {
       <section className="section" id="scenarios" style={{ background: 'var(--paper-raised)', borderTop: '1px solid var(--rule)' }}>
         <div className="wrap stack-lg">
           <h2>Scenarios</h2>
-          <ScenarioList entries={entries} signedIn={signedIn} />
+          <ScenarioList entries={entries} signedIn={signedIn} available={ready} />
         </div>
       </section>
     </>

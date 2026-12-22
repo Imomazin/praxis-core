@@ -1,21 +1,38 @@
 import 'server-only';
-import { databaseConfigured, one } from './db';
+import { databaseConfigured, q, ServiceUnavailable } from './db';
 import { ENGINE_VERSION } from '@/engine/kernel/types';
+import { evaluateReadiness, sessionReady, type DatabaseStatus, type Readiness } from './readiness';
 
-export type DatabaseStatus = 'connected' | 'not-configured' | 'unreachable';
+export type { DatabaseStatus } from './readiness';
 
-/** Honest database status. Reveals no configuration values. */
-export async function health(): Promise<{ ok: boolean; engineVersion: string; database: DatabaseStatus; migrations: number | null }> {
+/** Liveness and institutional readiness are separate. Never returns credentials. */
+export async function health(): Promise<Readiness & { ok: boolean; engineVersion: string }> {
   let database: DatabaseStatus = 'not-configured';
-  let migrations: number | null = null;
+  let applied: string[] | null = null;
   if (databaseConfigured()) {
     try {
-      const r = await one<{ n: string }>('select count(*)::text as n from praxis_migrations');
+      const rows = await q<{ name: string }>('select name from praxis_migrations order by name');
       database = 'connected';
-      migrations = Number(r?.n ?? 0);
-    } catch {
-      database = 'unreachable';
+      applied = rows.map((row) => row.name);
+    } catch (e) {
+      // PostgreSQL undefined_table: we reached the server, but schema setup
+      // has not started. A connection failure is a different problem.
+      if (typeof e === 'object' && e !== null && 'code' in e && e.code === '42P01') {
+        database = 'connected';
+        applied = [];
+      } else {
+        database = 'unreachable';
+      }
     }
   }
-  return { ok: true, engineVersion: ENGINE_VERSION, database, migrations };
+  const readiness = evaluateReadiness(database, applied, sessionReady(process.env.SESSION_SECRET, process.env.NODE_ENV === 'production'));
+  return { ok: database !== 'unreachable', engineVersion: ENGINE_VERSION, ...readiness };
+}
+
+/** Call before writes, especially registration: avoid creating a user and then failing session creation. */
+export async function assertInstitutionalReady(): Promise<void> {
+  const result = await health();
+  if (!result.ready) {
+    throw new ServiceUnavailable('Accounts and saved runs are temporarily unavailable. Try a formative demonstration or check the deployment status.');
+  }
 }

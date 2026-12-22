@@ -29,7 +29,7 @@ export function AuthForm({ mode, next, available }: { mode: 'sign-in' | 'registe
     return (
       <div className="notice notice-warning">
         <strong>Accounts are unavailable on this deployment.</strong>
-        No database is configured, so sign-in and saved runs are switched off. The demonstrations still work: they run entirely in your browser.
+        The institutional service is not ready. Sign-in and saved runs are switched off until database setup and session configuration are complete. You can still use the formative demonstrations. See the <Link href="/status">deployment status</Link>.
       </div>
     );
   }

@@ -4,7 +4,7 @@ import { posterFor } from '@/lib/media';
 import { StartRun } from './StartRun';
 import { DIFFICULTY_LABEL } from '@/lib/format';
 
-export function ScenarioList({ entries, signedIn }: { entries: CatalogueEntry[]; signedIn: boolean }) {
+export function ScenarioList({ entries, signedIn, available = true }: { entries: CatalogueEntry[]; signedIn: boolean; available?: boolean }) {
   return (
     <ul className="scenario-list">
       {entries.map((e) => (
@@ -22,7 +22,7 @@ export function ScenarioList({ entries, signedIn }: { entries: CatalogueEntry[];
               <p className="ink2">{e.meta.subtitle}</p>
             </div>
             <p className="small">{e.meta.summary}</p>
-            <StartRun scenarioKey={e.meta.id} defaultDifficulty={e.meta.defaultDifficulty} signedIn={signedIn} demo={demoAllowed(e)} lab={e.lab} />
+            <StartRun scenarioKey={e.meta.id} defaultDifficulty={e.meta.defaultDifficulty} signedIn={signedIn} available={available} demo={demoAllowed(e)} lab={e.lab} />
           </div>
         </li>
       ))}

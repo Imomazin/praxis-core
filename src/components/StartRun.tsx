@@ -6,11 +6,19 @@ import { api } from '@/workspace/api';
 import { DIFFICULTY_LABEL } from '@/lib/format';
 
 /** Starts a saved practice run (signed in) or points to the demonstration and account creation. */
-export function StartRun({ scenarioKey, defaultDifficulty, signedIn, compact = false, demo = true, lab }: { scenarioKey: string; defaultDifficulty: string; signedIn: boolean; compact?: boolean; demo?: boolean; lab?: string }) {
+export function StartRun({ scenarioKey, defaultDifficulty, signedIn, compact = false, demo = true, lab, available = true }: { scenarioKey: string; defaultDifficulty: string; signedIn: boolean; compact?: boolean; demo?: boolean; lab?: string; available?: boolean }) {
   const router = useRouter();
   const [difficulty, setDifficulty] = useState(defaultDifficulty);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  if (!available) {
+    return (
+      <div className="stack" style={{ gap: 8 }}>
+        {demo ? <Link className="btn btn-lab" href={`/demo/${scenarioKey}`}>Try the demonstration</Link> : lab === 'operations' ? <Link className="btn btn-lab" href="/labs/operations#operations-workspace">Try formative practice</Link> : null}
+        <p className="small notice notice-warning" role="status">Saved play is temporarily unavailable. <Link href="/status">Check deployment status</Link>.</p>
+      </div>
+    );
+  }
   if (!signedIn && !demo) {
     return (
       <div className="stack" style={{ gap: 8 }}>

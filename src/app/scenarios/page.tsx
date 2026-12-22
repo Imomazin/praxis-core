@@ -4,13 +4,15 @@ import { OPERATIONS_SCENARIOS } from '@/engine/operations/model';
 import type { Metadata } from 'next';
 import { LAB_KEYS, LAB_NAME, LAB_TAGLINE } from '@/engine/registry';
 import { currentActor } from '@/server/actor';
+import { health } from '@/server/health';
 import { ScenarioList } from '@/components/ScenarioList';
 
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = { title: 'Scenario library' };
 
 export default async function Scenarios() {
-  const signedIn = Boolean(await currentActor());
+  const [actor, { ready }] = await Promise.all([currentActor(), health()]);
+  const signedIn = Boolean(actor);
   return (
     <div className="wrap" style={{ paddingTop: 48, paddingBottom: 80 }}>
       <div className="stack" style={{ maxWidth: 760 }}>
@@ -21,7 +23,7 @@ export default async function Scenarios() {
       {LAB_KEYS.map((lab) => (
         <section key={lab} className="section-tight stack-lg">
           <h2>{LAB_NAME[lab]} · {LAB_TAGLINE[lab]}</h2>
-          <ScenarioList entries={FULL_CATALOGUE.filter((e) => e.lab === lab)} signedIn={signedIn} />
+          <ScenarioList entries={FULL_CATALOGUE.filter((e) => e.lab === lab)} signedIn={signedIn} available={ready} />
         </section>
       ))}
       <section className="section-tight stack-lg">

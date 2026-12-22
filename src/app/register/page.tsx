@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { AuthForm } from '@/components/AuthForm';
 import { currentActor } from '@/server/actor';
-import { databaseConfigured } from '@/server/db';
+import { health } from '@/server/health';
 
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = { title: 'Create an account' };
@@ -17,7 +17,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ n
           <span className="kicker">PRAXIS account</span>
           <h1>Create an account</h1>
           <p className="lede">Save your runs, get an assessed debrief, join cohorts and, if you teach, set up a command centre.</p>
-          <AuthForm mode="register" next={next} available={databaseConfigured()} />
+          <AuthForm mode="register" next={next} available={(await health()).ready} />
         </div>
         <aside className="panel stack small" aria-label="What we store">
           <h2 style={{ fontSize: 18 }}>What an account stores</h2>

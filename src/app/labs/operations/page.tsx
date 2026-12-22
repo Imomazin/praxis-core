@@ -3,6 +3,7 @@ import { LabHero } from '@/components/LabHero';
 import { OperationsLab } from '@/operations/OperationsLab';
 import { CATALOGUE } from '@/engine/registry';
 import { currentActor } from '@/server/actor';
+import { health } from '@/server/health';
 import { ScenarioList } from '@/components/ScenarioList';
 
 export const dynamic = 'force-dynamic';
@@ -10,7 +11,8 @@ export const metadata: Metadata = { title: 'PRAXIS OPERATIONS · supply network 
 
 export default async function OperationsPage({ searchParams }: { searchParams: Promise<{ scenario?: string }> }) {
   const { scenario } = await searchParams;
-  const signedIn = Boolean(await currentActor());
+  const [actor, { ready }] = await Promise.all([currentActor(), health()]);
+  const signedIn = Boolean(actor);
   const entries = CATALOGUE.filter((e) => e.lab === 'operations');
   return (
     <>
@@ -37,7 +39,7 @@ export default async function OperationsPage({ searchParams }: { searchParams: P
         <p className="measure ink2">
           Saved runs are stored on the server, replay exactly from their seed and decisions, can be assigned to a cohort, accept instructor events (port closure, demand surge, equipment fault) and end in a debrief that separates the policy from the luck of the world it met. Difficulty changes demand volatility, disruption likelihood and supplier lead times.
         </p>
-        <ScenarioList entries={entries} signedIn={signedIn} />
+        <ScenarioList entries={entries} signedIn={signedIn} available={ready} />
       </section>
       <section className="stack" aria-labelledby="formative-h" style={{ paddingTop: 24 }}>
         <div className="wrap">

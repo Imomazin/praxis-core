@@ -1,11 +1,15 @@
 import { FULL_CATALOGUE } from '@/server/catalogue';
 import Link from 'next/link';
 import { LABS } from '@/lib/labs';
+import { health } from '@/server/health';
 
 import { EnginePreviewLazy } from '@/home/EnginePreviewLazy';
 import { CommandHeroArt } from '@/home/CommandHeroArt';
 
-export default function Home() {
+export const dynamic = 'force-dynamic';
+
+export default async function Home() {
+  const { ready } = await health();
   const count = (lab: string) => FULL_CATALOGUE.filter((e) => e.lab === lab).length;
   return (
     <>
@@ -22,7 +26,7 @@ export default function Home() {
               </p>
               <div className="row">
                 <Link className="btn btn-lab btn-lg" href="/scenarios/capstone-kestrel">
-                  Enter the capstone
+                  {ready ? 'Enter the capstone' : 'Explore the capstone'}
                 </Link>
                 <Link className="btn btn-lg" href="/demo/core-kestrel">
                   Try PRAXIS CORE, no account needed
@@ -31,7 +35,7 @@ export default function Home() {
                   For instructors
                 </Link>
               </div>
-              <p className="tiny muted">The capstone needs an account because its hidden state stays on the server. PRAXIS CORE and PI run as browser demonstrations.</p>
+              <p className="tiny muted">{ready ? 'The capstone needs an account because its hidden state stays on the server.' : 'Capstone play is temporarily unavailable until institutional setup is complete.'} PRAXIS CORE and PI run as browser demonstrations.</p>
             </div>
             <CommandHeroArt />
           </div>
@@ -65,14 +69,14 @@ export default function Home() {
                   <div className="stack" style={{ gap: 8, alignItems: 'start' }}>
                     {l.status === 'available' && l.href ? (
                       <>
-                        <span className="tag tag-good">✓ Available · {count(l.key)} scenario{count(l.key) === 1 ? '' : 's'}</span>
+                        <span className={l.key === 'capstone' && !ready ? 'tag tag-warn' : 'tag tag-good'}>{l.key === 'capstone' && !ready ? 'Institutional setup required' : ready ? 'Available' : 'Formative demonstration available'} · {count(l.key)} scenario{count(l.key) === 1 ? '' : 's'}</span>
                         <Link className="btn btn-sm btn-lab" href={l.href}>
                           Enter the laboratory
                         </Link>
                       </>
                     ) : l.status === 'practice' && l.href ? (
                       <>
-                        <span className="tag tag-warn">Formative practice · 3 scenarios</span>
+                        <span className="tag tag-warn">{ready ? 'Formative and saved runs' : 'Formative practice'} · 3 scenarios</span>
                         <Link className="btn btn-sm btn-lab" href={l.href}>Enter the laboratory</Link>
                       </>
                     ) : (

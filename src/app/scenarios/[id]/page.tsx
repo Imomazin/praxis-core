@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { LAB_LABEL, demoAllowed } from '@/engine/registry';
 import { currentActor } from '@/server/actor';
+import { health } from '@/server/health';
 import { LabHero } from '@/components/LabHero';
 import { posterFor } from '@/lib/media';
 import { StartRun } from '@/components/StartRun';
@@ -20,13 +21,13 @@ export default async function ScenarioPage({ params }: { params: Promise<{ id: s
   const { id } = await params;
   const e = findAnyScenario(id);
   if (!e) notFound();
-  const actor = await currentActor();
+  const [actor, { ready }] = await Promise.all([currentActor(), health()]);
   const facilitator = Boolean(actor?.memberships.some((m) => !m.isPersonal && (m.role === 'facilitator' || m.role === 'admin')));
   const m = e.meta;
   return (
     <>
       <LabHero lab={e.lab} video={m.visual.image} poster={posterFor(m.visual.image)} kicker={`PRAXIS ${LAB_LABEL[e.lab]} · ${m.industry}`} title={m.title} lede={m.subtitle}>
-        <StartRun scenarioKey={m.id} defaultDifficulty={m.defaultDifficulty} signedIn={Boolean(actor)} demo={demoAllowed(e)} lab={e.lab} />
+        <StartRun scenarioKey={m.id} defaultDifficulty={m.defaultDifficulty} signedIn={Boolean(actor)} available={ready} demo={demoAllowed(e)} lab={e.lab} />
       </LabHero>
       <div className="wrap" style={{ paddingTop: 48, paddingBottom: 80 }}>
         <div className="grid-2" style={{ alignItems: 'start' }}>
