@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { pageActor, load } from '@/server/pages';
 import { cohortDetail } from '@/server/cohorts';
 import { LAB_LABEL, type LabKey } from '@/engine/registry';
-import { CreateAssignment, CreateTeams, AssignTeam, InjectEvent } from '@/components/TeachActions';
+import { CreateAssignment, CreateTeams, AssignTeam, InjectEvent, CloseRound } from '@/components/TeachActions';
 import { DIFFICULTY_LABEL, dateTime, money, pct } from '@/lib/format';
 
 export const dynamic = 'force-dynamic';
@@ -124,6 +124,14 @@ export default async function CohortPage({ params }: { params: Promise<{ id: str
                       {LAB_LABEL[a.lab as LabKey]} · {DIFFICULTY_LABEL[a.difficulty]} · {a.mode} · seed <span className="mono">{a.seed}</span> · {a.status}
                     </span>
                   </div>
+                  {a.market ? (
+                    <div className="small stack" style={{ gap: 4 }}>
+                      <span className="muted">
+                        Shared market · {a.market.teams.length ? a.market.teams.map((t) => `${t.label}${t.finished ? ' (finished)' : t.committed ? ' ✓' : ''}`).join(', ') : 'no team has started yet'}
+                      </span>
+                      {a.market.playing && a.market.status !== 'completed' ? <CloseRound assignmentId={a.id} deciding={a.market.deciding} committed={a.market.committed} playing={a.market.playing} /> : null}
+                    </div>
+                  ) : null}
                   <div className="small">
                     <span className="muted">Inject into every active run of this assignment:</span>
                     <InjectEvent target={{ assignmentId: a.id }} events={a.instructorEvents} label={a.title} />

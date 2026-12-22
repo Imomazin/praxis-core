@@ -41,7 +41,7 @@ Three of these properties are enforced as tests ("calibration properties" in `te
 
 - There is no terminal-value or enterprise-position measure, so cumulative economic profit understates capability built late in the campaign.
 - Previews cover one quarter only and simulate the participant's information set, not the actual world (see below). There is still no attribution or luck analysis for the capstone.
-- There is no multiplayer market clearing: each team plays its own world against scripted competitors.
+- In a shared market (an assignment mode), the market size is fixed when the first round clears. Previews assume rivals repeat their last offer, and branches hold rivals as they played.
 - All parameters are illustrative assumptions. Nothing here is an estimate of real project performance.
 
 ## Previews and counterfactual branches
@@ -72,3 +72,13 @@ Tests assert that the preview is identical when any of these change:
 - investigations or queued instructor events.
 
 **Branch (after the run).** The participant picks a quarter and changes the posture, the initiatives proposed and the action on any running initiative. The rest of the campaign is then replayed in the same world, holding the operating decisions and later board choices. Later actions follow the initiative rather than the project id, so "cancel the planning system in Q6" still applies if it started a quarter later. It is open-loop, so it understates a participant who would have adapted.
+
+## Shared market (assignment mode)
+
+A facilitator can set a capstone assignment to **Shared market**. Each team in the cohort runs its own Kestrel, and all of them sell to the same customers, alongside the scenario's scripted competitors.
+
+- A quarter clears when every team still playing has committed, or when the facilitator closes the round. A closed round submits each missing team's saved draft, and the audit log records it.
+- The economy, demand, competitors and market-wide events are common to all teams. Initiative truths, breakdowns and audit findings are drawn privately for each team.
+- The market is enlarged so that a team's opening demand matches the single-team scenario. Board share targets are restated for the number of teams; for example, the 34% target becomes 25% with two teams. The board's reasons show the restated figure.
+- Participants see other teams' names, average prices and an estimated share, never their decisions.
+- Design and evidence: `docs/adr/0008-shared-market-clearing.md`.

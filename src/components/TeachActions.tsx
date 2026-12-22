@@ -110,7 +110,8 @@ export function CreateCohort({ organisations }: { organisations: { id: string; n
 export function CreateAssignment({ cohortId, scenarios }: { cohortId: string; scenarios: { id: string; title: string; lab: string; defaultDifficulty: string }[] }) {
   const [scenarioKey, setScenario] = useState(scenarios[0]?.id ?? '');
   const [difficulty, setDifficulty] = useState(scenarios[0]?.defaultDifficulty ?? 'intermediate');
-  const [mode, setMode] = useState<'individual' | 'team'>('individual');
+  const [mode, setMode] = useState<'individual' | 'team' | 'market'>('individual');
+  const lab = scenarios.find((s) => s.id === scenarioKey)?.lab;
   const [seed, setSeed] = useState('');
   const { busy, run, note } = useAction();
   return (
@@ -133,6 +134,7 @@ export function CreateAssignment({ cohortId, scenarios }: { cohortId: string; sc
             value={scenarioKey}
             onChange={(e) => {
               setScenario(e.target.value);
+              if (scenarios.find((s) => s.id === e.target.value)?.lab !== 'capstone') setMode((m) => (m === 'market' ? 'individual' : m));
               setDifficulty(scenarios.find((s) => s.id === e.target.value)?.defaultDifficulty ?? difficulty);
             }}
           >
@@ -155,10 +157,12 @@ export function CreateAssignment({ cohortId, scenarios }: { cohortId: string; sc
         </div>
         <div className="field">
           <label htmlFor="as-mode">Mode</label>
-          <select id="as-mode" className="select" value={mode} onChange={(e) => setMode(e.target.value as 'individual' | 'team')}>
+          <select id="as-mode" className="select" value={mode} onChange={(e) => setMode(e.target.value as 'individual' | 'team' | 'market')}>
             <option value="individual">Individual: one run per participant</option>
             <option value="team">Team: one shared run per team</option>
+            {lab === 'capstone' ? <option value="market">Shared market: teams compete for the same customers</option> : null}
           </select>
+          {mode === 'market' ? <span className="hint">Each team runs its own enterprise in one market. Quarters clear when every team has committed, or when you close the round. Teams must start before the first quarter clears.</span> : null}
         </div>
         <div className="field">
           <label htmlFor="as-seed">Seed (optional)</label>
@@ -277,6 +281,47 @@ export function InjectEvent({ target, events, label }: { target: { runId: string
         )}
       </div>
       {ev && confirm ? <p className="tiny muted">{ev.description} It takes effect when the next period runs, is recorded for replay and is visible to participants.</p> : null}
+      {note}
+    </div>
+  );
+}
+
+export function CloseRound({ assignmentId, deciding, committed, playing }: { assignmentId: string; deciding: number; committed: number; playing: number }) {
+  const [confirm, setConfirm] = useState(false);
+  const { busy, run, note } = useAction();
+  return (
+    <div className="stack" style={{ gap: 6 }}>
+      <div className="row">
+        <span className="small">
+          Quarter {deciding}: {committed} of {playing} teams committed.
+        </span>
+        {confirm ? (
+          <>
+            <button
+              type="button"
+              className="btn btn-sm btn-danger"
+              disabled={busy}
+              onClick={() =>
+                run(async () => {
+                  const r = await api<{ period: number; filledFromDraft: string[] }>(`/api/assignments/${assignmentId}/close-round`, { method: 'POST' });
+                  setConfirm(false);
+                  return `Quarter ${r.period} cleared.${r.filledFromDraft.length ? ` Submitted the saved draft for: ${r.filledFromDraft.join(', ')}.` : ''}`;
+                })
+              }
+            >
+              Close the round now
+            </button>
+            <button type="button" className="btn btn-sm btn-ghost" onClick={() => setConfirm(false)} disabled={busy}>
+              Cancel
+            </button>
+          </>
+        ) : (
+          <button type="button" className="btn btn-sm" onClick={() => setConfirm(true)} disabled={!playing}>
+            Close round {deciding}
+          </button>
+        )}
+      </div>
+      {confirm ? <p className="tiny muted">Teams that have not committed are submitted with their saved draft (or the opening defaults). This is recorded in the audit log.</p> : null}
       {note}
     </div>
   );

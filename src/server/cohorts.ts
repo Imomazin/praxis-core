@@ -13,7 +13,7 @@ import { audit } from './audit';
 import { hasOrgRole, loadActor, type Actor } from './auth';
 import { ensureLibraryVersion, getScenarioVersion } from './scenarios';
 import { headline, loadRun, type RunRow } from './runs';
-import { createMarket } from './markets';
+import { createMarket, marketForAssignment, marketStatus } from './markets';
 import { instructorEvents, assertNever, type AnyState, type LabKey } from '@/engine/registry';
 import type { CapstoneState } from '@/engine/capstone/types';
 import type { Difficulty } from '@/engine/kernel/types';
@@ -245,7 +245,12 @@ export async function cohortDetail(actor: Actor, cohortId: string) {
     cohort,
     members,
     teams,
-    assignments: assignments.map((a) => ({ ...a, seed: Number(a.seed), instructorEvents: eventsByAssignment[a.id] })),
+    assignments: await Promise.all(
+      assignments.map(async (a) => {
+        const m = a.mode === 'market' ? await marketForAssignment(a.id) : null;
+        return { ...a, seed: Number(a.seed), instructorEvents: eventsByAssignment[a.id], market: m ? await marketStatus(m.id, null) : null };
+      }),
+    ),
     runs: runs.map(({ state, register_entries, ...r }) => ({
       ...r,
       participant: r.team_id ? teams.find((t) => t.id === r.team_id)?.name ?? 'Team' : nameOf(r.owner_user_id),

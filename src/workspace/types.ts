@@ -46,6 +46,17 @@ interface Base {
   draftUpdatedAt?: string | null;
   instructorEvents: { id: string; title: string; description: string; tone?: string }[];
   finished: boolean;
+  /** Shared capstone market: who is in it and who has committed. Never another team's decisions. */
+  market?: MarketStatus | null;
+}
+export interface MarketStatus {
+  status: 'forming' | 'running' | 'completed';
+  period: number;
+  deciding: number;
+  teams: { label: string; you: boolean; finished: boolean; committed: boolean }[];
+  committed: number;
+  playing: number;
+  waiting: boolean;
 }
 export interface CoreWorkspaceData extends Base {
   config: CorePublicConfig;
@@ -77,5 +88,7 @@ export interface Adapter {
   saveDraft(decisions: unknown, register: RegisterDraft[], rowVersion: number): Promise<{ rowVersion: number }>;
   submit(period: number, decisions: unknown, register: RegisterDraft[]): Promise<WorkspaceData>;
   preview(decisions: unknown): Promise<PreviewResponse>;
+  /** Re-read the run (server mode): used while a shared-market round waits for other teams. */
+  reload?(): Promise<WorkspaceData>;
   debriefHref: string;
 }

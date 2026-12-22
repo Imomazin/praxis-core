@@ -27,6 +27,9 @@ export function serverAdapter(runId: string): Adapter {
     async preview(decisions) {
       return api<PreviewResponse>(`/api/runs/${runId}/preview`, { method: 'POST', json: { decisions } });
     },
+    async reload() {
+      return api<WorkspaceData>(`/api/runs/${runId}`);
+    },
   };
 }
 

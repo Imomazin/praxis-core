@@ -10,7 +10,7 @@
  * never reach this component.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { CapstoneWorkspaceData, Adapter, RegisterDraft } from '@/workspace/types';
+import type { CapstoneWorkspaceData, Adapter, RegisterDraft, MarketStatus } from '@/workspace/types';
 import type { CapstonePreview } from '@/engine/capstone/analysis';
 import type { CapstoneDecisions, Posture, ProjectAction } from '@/engine/capstone/types';
 import type { CoreDecisions } from '@/engine/core/types';
@@ -56,7 +56,9 @@ export function CommandCentre({ initial, adapter }: { initial: CapstoneWorkspace
   const prev = H.at(-2);
   const next = view.period + 1;
   const finished = data.finished;
-  const canDecide = !finished && (data.access === 'owner' || data.access === 'team' || data.access === 'demo');
+  const market = data.market ?? null;
+  const waiting = Boolean(market?.waiting);
+  const canDecide = !finished && !waiting && (data.access === 'owner' || data.access === 'team' || data.access === 'demo');
   const qLabel = useCallback((p: number) => {
     const q0 = ent.startQuarter - 1 + (p - 1);
     return `Q${(q0 % 4) + 1} ${ent.startYear + Math.floor(q0 / 4)}`;
@@ -129,6 +131,36 @@ export function CommandCentre({ initial, adapter }: { initial: CapstoneWorkspace
     }
   };
 
+  // While waiting for other teams, re-read the run until the round clears.
+  useEffect(() => {
+    if (!waiting || !adapter.reload) return;
+    const from = data.run.currentPeriod;
+    let stop = false;
+    const tick = async () => {
+      try {
+        const out = (await adapter.reload!()) as CapstoneWorkspaceData;
+        if (stop) return;
+        if (out.run.currentPeriod > from) {
+          setData(out);
+          setD(out.draft);
+          setReg({ category: 'integrated', action: {} });
+          rowVersion.current = out.run.rowVersion;
+          setRevealed(true);
+          setRoom('situation');
+          setAnnounce(`The market has cleared. ${qLabel(from + 1)} results are in.`);
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        } else setData(out);
+      } catch {
+        /* keep waiting; the next tick retries */
+      }
+    };
+    const id = setInterval(tick, 5000);
+    return () => {
+      stop = true;
+      clearInterval(id);
+    };
+  }, [waiting, adapter, data.run.currentPeriod, qLabel]);
+
   const commit = async () => {
     setBusy(true);
     setError(null);
@@ -137,6 +169,16 @@ export function CommandCentre({ initial, adapter }: { initial: CapstoneWorkspace
       const hasContent = Boolean(reg.rationale?.trim() || reg.assumptions?.length || reg.predictions?.length || reg.expectedConsequences?.trim());
       const entry: RegisterDraft = { ...reg, category: 'integrated', action: { posture: d.board.posture, proposed: d.board.propose, projects: d.board.projects, investigated: d.intelligence.investigate } };
       const out = (await adapter.submit(next, d, hasContent ? [entry] : [])) as CapstoneWorkspaceData;
+      if (out.market?.waiting) {
+        // Shared market: the quarter clears when every team has committed.
+        setData(out);
+        rowVersion.current = out.run.rowVersion;
+        setSaveState('saved');
+        setConfirming(false);
+        setPreview(null);
+        setAnnounce(`${qLabel(next)} committed. Waiting for the other teams.`);
+        return;
+      }
       setData(out);
       setD(out.draft);
       setReg({ category: 'integrated', action: {} });
@@ -231,6 +273,7 @@ export function CommandCentre({ initial, adapter }: { initial: CapstoneWorkspace
               <EnterpriseSchematic view={view} config={config} />
             </section>
             <section className="stack" aria-labelledby="brief-h">
+              {market ? <MarketPanel market={market} record={last?.market} ownShare={last?.kpis.marketShare} cur={cur} /> : null}
               <div className="panel stack">
                 <h2 id="brief-h" style={{ fontSize: 18 }}>{view.period === 0 ? 'Your appointment' : 'This week'}</h2>
                 {view.period === 0 ? (
@@ -479,6 +522,14 @@ export function CommandCentre({ initial, adapter }: { initial: CapstoneWorkspace
 
       {finished ? (
         <div className="cmd-dock"><div className="inner"><span className="small">The campaign has ended. The debrief reveals what was hidden.</span><a className="btn btn-lab" href={adapter.debriefHref}>Open the debrief</a></div></div>
+      ) : waiting && market ? (
+        <div className="cmd-dock" role="region" aria-label="Waiting for the market">
+          <div className="inner">
+            <span className="small" role="status">
+              <span className="spinner" aria-hidden="true" /> {qLabel(next)} committed. Waiting for the other teams: {market.committed} of {market.playing} have committed. The quarter clears when all have, or when your facilitator closes the round.
+            </span>
+          </div>
+        </div>
       ) : canDecide ? (
         <div className="cmd-dock" role="region" aria-label="Commit the quarter">
           <div className="inner">
@@ -553,6 +604,47 @@ function PreviewPanel({ pv, stale, cur, qLabel, config, onClose }: { pv: Capston
       </ul>
       <p className="tiny muted">{pv.basis}</p>
     </section>
+  );
+}
+
+function MarketPanel({ market, record, ownShare, cur }: { market: MarketStatus; record?: NonNullable<CapstoneWorkspaceData['view']['core']['history'][number]['market']>; ownShare?: number; cur: string }) {
+  return (
+    <div className="panel stack" aria-labelledby="mkt-h">
+      <div className="panel-head">
+        <h2 id="mkt-h" style={{ fontSize: 18 }}>Shared market</h2>
+        <span className="cmd-eyebrow">{market.status === 'forming' ? 'opens when the first quarter clears' : market.status === 'completed' ? 'closed' : `deciding quarter ${market.deciding}`}</span>
+      </div>
+      <p className="small ink2">
+        You compete for the same customers as the other executive teams in your cohort. Their prices, quality and reach move your demand, and yours move theirs. You see what the market sees: their prices and an estimate of their share, never their decisions. Other teams&rsquo; shares are market-research estimates (≈).
+      </p>
+      <div className="table-wrap">
+      <table className="data">
+        <caption className="sr-only">Teams in the market</caption>
+        <thead>
+          <tr>
+            <th scope="col">Team</th>
+            <th scope="col" className="n">Average price</th>
+            <th scope="col" className="n">Share</th>
+            <th scope="col">This quarter</th>
+          </tr>
+        </thead>
+        <tbody>
+          {market.teams.map((t) => {
+            const r = record?.rivals.find((x) => x.name === t.label);
+            return (
+              <tr key={t.label}>
+                <th scope="row">{t.label}{t.you ? ' (you)' : ''}</th>
+                <td className="n">{t.you ? (record ? money(record.offer.avgPrice, cur) : '—') : r ? money(r.avgPrice, cur) : '—'}</td>
+                <td className="n">{t.you ? (ownShare !== undefined ? pct(ownShare, 0) : '—') : r ? `≈ ${pct(r.shareEstimate, 0)}` : '—'}</td>
+                <td>{t.finished ? 'Out of the market' : t.committed ? '✓ Committed' : 'Deciding'}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+      </div>
+      {market.status !== 'forming' ? <p className="tiny muted">Board share targets are restated for the number of teams in the market; the board&rsquo;s reasons show the restated figure.</p> : null}
+    </div>
   );
 }
 

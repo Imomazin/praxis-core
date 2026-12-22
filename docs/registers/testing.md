@@ -21,6 +21,13 @@
    - The participant cannot open the facilitator page (404).
    - The injected event fires in the participant's next period.
 
+5. **Shared-market journey** (`tests/e2e/market-journey.mjs`). Steps:
+   - A facilitator creates two teams and a shared-market capstone assignment.
+   - Two participants start runs.
+   - One commits and sees the waiting state; the other commits, and the round clears for both without a reload.
+   - In quarter 2, the facilitator closes the round for the team that has not committed.
+   - Checks: axe on four views, no hidden or rival data in pages, no console errors.
+
 ## Not yet measured
 
 - Core Web Vitals (LCP, INP, CLS) on real hosting.

@@ -1,41 +1,41 @@
 {
-  "base": "http://localhost:3100",
-  "startedAt": "2026-12-22T10:00:38.410Z",
+  "base": "http://localhost:3101",
+  "startedAt": "2026-12-22T10:26:18.913Z",
   "steps": [
     {
       "name": "lab page offers saved runs and the formative lab",
       "ok": true,
-      "ms": 1386
+      "ms": 1523
     },
     {
       "name": "register and start a saved run",
       "ok": true,
-      "ms": 1638
+      "ms": 1676
     },
     {
       "name": "plan week 1: adjust, preview on the server, record reasoning",
       "ok": true,
-      "ms": 2343
+      "ms": 2396
     },
     {
       "name": "commit week 1 and read the network and weekly record",
       "ok": true,
-      "ms": 562
+      "ms": 647
     },
     {
       "name": "commit every remaining week",
       "ok": true,
-      "ms": 1579
+      "ms": 1766
     },
     {
       "name": "debrief: outcomes, paired worlds, assessment and a branch",
       "ok": true,
-      "ms": 959
+      "ms": 1088
     },
     {
       "name": "mobile layout (390px) has no horizontal overflow",
       "ok": true,
-      "ms": 2071
+      "ms": 2118
     }
   ],
   "axe": [
@@ -71,6 +71,6 @@
   "consoleErrors": [],
   "failures": [],
   "leaks": [],
-  "runUrl": "http://localhost:3100/runs/ff36b0d9-67d2-4510-ab11-6e444f0e1bf5",
-  "finishedAt": "2026-12-22T10:00:49.060Z"
+  "runUrl": "http://localhost:3101/runs/69aa16a9-ef0c-4d8a-b71b-f49bdf05d845",
+  "finishedAt": "2026-12-22T10:26:30.250Z"
 }

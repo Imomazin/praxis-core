@@ -11,7 +11,7 @@ The status vocabulary follows mandate Part V3. Items are executed in this order 
 | 5 | Command identity across CORE, PI, Operations, teaching and scenario pages | 1 | Browser verified locally (theme check) | Redesign the CORE and PI workspaces as command-centre rooms |
 | 6 | Operations into the institutional registry | 4 | Browser verified locally (no migration needed: the DB check already allowed `operations`) | Deploy to staging; then multi-site networks (E5) |
 | 7 | Capstone previews and counterfactuals (server-side, hidden-state safe) | 2 | Browser verified locally | Deploy to staging; later a capstone luck analysis |
-| 8 | Shared market clearing for capstone teams | 3 | Not started | Multi-enterprise CORE step; round locking; deterministic ordering |
+| 8 | Shared market clearing for capstone teams | 3 | Browser verified locally (migration 0004 applied to the local database only) | Apply 0004 to the staging branch and verify there; then executive roles (item 9) |
 | 9 | Executive roles with server-enforced decision rights | 3 | Not started | Role-to-section map enforced in `saveDraft` and `commitDecision` |
 | 10 | Assessment and moderation workflow | 3 | Suggested scores only | Data model for marks, second marking, moderation and release |
 | 11 | Instructor-editable campaign weeks and resources | 3 | Not started | Versioned campaign config in the DB |

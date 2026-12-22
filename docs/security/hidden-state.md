@@ -9,6 +9,7 @@
 | Browser | The capstone journey searches the rendered DOM for hidden keys in every room | `tests/e2e/capstone-journey.mjs`: 0 leaks |
 | Previews | Simulated on the participant's information set: no unfired events, initiative truths redrawn from a published prior, published fit labels, no investigations; responses carry distributions only | `tests/engine/capstone-analysis.test.ts` (invariance to hidden truths, events and parameters); API test and journey (no hidden keys in the preview response) |
 | Post-run | The debrief reveals the truth only after completion; counterfactual branches are refused (409) while a run is active | Debrief journey; API test |
+| Shared market | Teams receive rival names, average prices and estimated shares only. Rival offers in detail, rival sales, the round record, market sizing and other teams' seeds stay on the server. Team seeds are derived per team, so teams cannot recover each other's initiative truths | API test (no `offers`, `rivalSales`, `potentialScale`, `shareFactor` in run responses); `tests/e2e/market-journey.mjs` (0 leaks in four participant states) |
 
 Residual, accepted and disclosed:
 - **What a preview still simulates as it is:**
