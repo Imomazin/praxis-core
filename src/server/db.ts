@@ -7,6 +7,7 @@
  */
 import 'server-only';
 import pg from 'pg';
+import { normaliseNeonConnectionString } from './readiness';
 
 type Queryable = pg.Pool | pg.PoolClient;
 
@@ -20,7 +21,9 @@ export function pool(): pg.Pool {
   if (!g.__praxisPool) {
     const connectionString = process.env.DATABASE_URL;
     if (!connectionString) throw new ServiceUnavailable('Database is not configured (DATABASE_URL is unset).');
-    g.__praxisPool = new pg.Pool({ connectionString, max: Number(process.env.PG_POOL_MAX ?? 5), idleTimeoutMillis: 10_000, connectionTimeoutMillis: 5_000 });
+    const normalised = normaliseNeonConnectionString(connectionString);
+    if (normalised !== connectionString) console.warn('[praxis:database] removed invisible whitespace from Neon hostname');
+    g.__praxisPool = new pg.Pool({ connectionString: normalised, max: Number(process.env.PG_POOL_MAX ?? 5), idleTimeoutMillis: 10_000, connectionTimeoutMillis: 5_000 });
   }
   return g.__praxisPool;
 }
