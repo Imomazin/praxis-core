@@ -28,13 +28,14 @@ export default async function MarkingPage({ params }: { params: Promise<{ id: st
       </p>
       <h1>Marking: {s.assignment.title}</h1>
       <p className="measure ink2">
-        The simulation&rsquo;s suggested score is evidence for markers, not a grade. A mark exists only when a marker records it, and participants see nothing until an organisation administrator releases the agreed marks.
+        The simulation&rsquo;s suggested score is evidence for markers, not a grade. A mark exists only when a marker records it, and participants see suggested simulation scores but cannot see official marks until an organisation administrator releases the agreed marks.
       </p>
 
       <section className="section-tight grid-2" style={{ alignItems: 'start' }}>
         <div className="panel stack">
           <h2 style={{ fontSize: 18 }}>Policy</h2>
-          <MarkingPolicyForm assignmentId={s.assignment.id} policy={s.assignment.policy} locked={released} />
+          <MarkingPolicyForm assignmentId={s.assignment.id} policy={s.assignment.policy} locked={s.policyLocked} />
+          {s.policyLocked ? <p className="tiny muted">Only administrators may change the policy, before the first mark is recorded.</p> : null}
         </div>
         <div className="panel stack" aria-live="polite">
           <h2 style={{ fontSize: 18 }}>Release</h2>
@@ -68,7 +69,7 @@ export default async function MarkingPage({ params }: { params: Promise<{ id: st
                   </p>
                   <p className="small">
                     <span className="muted">Suggested by the simulation:</span>{' '}
-                    {r.suggested !== null ? `${r.suggested} / 100` : r.finished ? 'not yet computed' : '—'}
+                    {r.suggested !== null ? `${r.suggested} / 100` : r.finished ? 'pending calculation (refresh or open the debrief)' : '—'}
                     {r.finished ? (
                       <>
                         {' · '}
@@ -77,7 +78,7 @@ export default async function MarkingPage({ params }: { params: Promise<{ id: st
                     ) : null}
                   </p>
                 </div>
-                <MarkRowForm assignmentId={s.assignment.id} row={r as MarkingRow} released={released} secondMarking={s.assignment.policy.secondMarking} threshold={s.assignment.policy.threshold} />
+                <MarkRowForm key={`${r.sessionId}-${r.stage}`} assignmentId={s.assignment.id} row={r as MarkingRow} released={released} secondMarking={s.assignment.policy.secondMarking} threshold={s.assignment.policy.threshold} />
               </li>
             ))}
           </ul>

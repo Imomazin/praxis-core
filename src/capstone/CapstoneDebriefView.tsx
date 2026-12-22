@@ -51,7 +51,7 @@ export function CapstoneDebriefView({ data }: { data: CapstoneDebriefData }) {
         <section className="panel stack" aria-labelledby="sum-h">
           <h2 id="sum-h" style={{ fontSize: 18 }}>Summary</h2>
           <ul className="small">{data.summary.map((x) => <li key={x}>{x}</li>)}</ul>
-          <p className="tiny muted">Suggested scores below are for instructor review. They are not grades, and nothing here becomes an official mark without academic approval.</p>
+          <p className="tiny muted">Suggested scores are formative feedback from the simulation rules. They are not grades. Official marks require academic review and release.</p>
         </section>
 
         <section className="panel stack" aria-labelledby="prog-h">
@@ -89,7 +89,7 @@ export function CapstoneDebriefView({ data }: { data: CapstoneDebriefData }) {
               <li key={i.id} className="cmd-msg" data-rel={i.reliability}>
                 <div className="meta"><span className="cmd-tag">{i.kind}</span><span>{quarter(i.period)}</span><span>Reliability: {i.reliability}</span><span>{i.investigated ? '✓ Investigated' : 'Not investigated'}</span></div>
                 <h3 style={{ fontSize: 14, margin: 0 }}>{i.title}</h3>
-                {i.truth ? <p className="finding">{i.truth}</p> : null}
+                {i.truth ? <p className="finding">{i.truth.replace(/(\d+\.\d+) leavers last quarter/g, (_, n: string) => `${Number(n).toFixed(1)} expected full-time-equivalent leavers last quarter`)}</p> : null}
               </li>
             ))}
           </ul>

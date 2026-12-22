@@ -54,8 +54,9 @@ const isApprover = (actor: Actor, orgId: string) => hasOrgRole(actor, orgId, ['a
 
 async function assignmentFor(actor: Actor, assignmentId: string, db?: Parameters<typeof one>[2]) {
   if (!/^[0-9a-f-]{36}$/i.test(assignmentId)) throw notFound('Assignment not found.');
-  const a = await one<AssignmentRow>('select id, organisation_id, cohort_id, title, mode, marking, marks_released_at from assignments where id = $1', [assignmentId], db);
+  const a = await one<AssignmentRow>(`select id, organisation_id, cohort_id, title, mode, marking, marks_released_at from assignments where id = $1${db ? ' for update' : ''}`, [assignmentId], db);
   if (!a || !isMarker(actor, a.organisation_id)) throw notFound('Assignment not found.');
+  if (await one("select 1 from cohort_members where cohort_id = $1 and user_id = $2 and role = 'participant'", [a.cohort_id, actor.userId], db)) throw notFound('Assignment not found.');
   return a;
 }
 
@@ -88,20 +89,40 @@ function viewMarks(rows: MarkRow[], policy: MarkingPolicy, viewerId: string | nu
 }
 
 export async function markingSheet(actor: Actor, assignmentId: string) {
-  const a = await assignmentFor(actor, assignmentId);
-  const runs = await q<{ id: string; status: string; current_period: number; total_periods: number; participant: string; suggested: string | null }>(
+  const { a, runs, marks } = await tx(async (c) => {
+    const a = await assignmentFor(actor, assignmentId, c);
+    const runs = await q<{ id: string; status: string; current_period: number; total_periods: number; participant: string; suggested: string | null }>(
     `select s.id, s.status, s.current_period, s.total_periods,
             coalesce(t.name, u.full_name, 'Participant') as participant,
             (select (x.result->>'weightedScore') from sim_assessments x where x.session_id = s.id order by x.created_at desc limit 1) as suggested
        from sim_sessions s left join teams t on t.id = s.team_id left join users u on u.id = s.owner_user_id
       where s.assignment_id = $1 order by participant`,
-    [a.id],
+    [a.id], c,
   );
-  const marks = await q<MarkRow>(
-    `select m.id, m.session_id, m.stage, m.marker_id, u.full_name as marker_name, m.mark, m.feedback, m.note, m.suggested, m.created_at::text
+    const marks = await q<MarkRow>(
+      `select m.id, m.session_id, m.stage, m.marker_id, u.full_name as marker_name, m.mark, m.feedback, m.note, m.suggested, m.created_at::text
        from assessment_marks m left join users u on u.id = m.marker_id where m.assignment_id = $1`,
-    [a.id],
-  );
+      [a.id], c,
+    );
+    return { a, runs, marks };
+  });
+  // Finished runs should have suggested scores even if learners have never opened their debrief.
+  // Bound work per request; the next refresh handles remaining uncached runs.
+  const missing = runs.filter((r) => r.status !== 'active' && r.suggested === null).slice(0, 6);
+  if (missing.length) {
+    const { debrief } = await import('./runs');
+    for (let i = 0; i < missing.length; i += 2) {
+      await Promise.all(missing.slice(i, i + 2).map(async (r) => {
+        try {
+          const result = await debrief(actor, r.id);
+          const score = result.assessment.weightedScore;
+          if (typeof score === 'number' && Number.isFinite(score)) r.suggested = String(score);
+        } catch {
+          // Assessment is formative evidence. A transient failure must not block academic marking.
+        }
+      }));
+    }
+  }
   const rows = runs.map((r) => {
     const v = viewMarks(marks.filter((m) => m.session_id === r.id), a.marking, actor.userId);
     const { firstMarkerId, ...visible } = v;
@@ -123,17 +144,16 @@ export async function markingSheet(actor: Actor, assignmentId: string) {
     total: rows.length,
     canRelease: isApprover(actor, a.organisation_id) && !a.marks_released_at && rows.length > 0 && ready === rows.length,
     isApprover: isApprover(actor, a.organisation_id),
+    policyLocked: Boolean(a.marks_released_at) || marks.length > 0 || !isApprover(actor, a.organisation_id),
   };
 }
 
 export async function setMarkingPolicy(actor: Actor, assignmentId: string, input: MarkingPolicy) {
   return tx(async (c) => {
     const a = await assignmentFor(actor, assignmentId, c);
+    if (!isApprover(actor, a.organisation_id)) throw notFound('Assignment not found.');
     if (a.marks_released_at) throw conflict('Marks for this assignment have been released; the policy can no longer change.');
-    if (!input.secondMarking && a.marking.secondMarking) {
-      const n = await one<{ n: number }>("select count(*)::int as n from assessment_marks where assignment_id = $1 and stage = 'second'", [a.id], c);
-      if (n!.n) throw conflict('Second marks have already been recorded, so second marking cannot be switched off.');
-    }
+    if (await one('select 1 from assessment_marks where assignment_id = $1 limit 1', [a.id], c)) throw conflict('Marking policy is locked after the first mark is recorded.');
     await c.query('update assignments set marking = $2 where id = $1', [a.id, JSON.stringify(input)]);
     await audit({ organisationId: a.organisation_id, actorUserId: actor.userId, action: 'marking.policy', entityType: 'assignment', entityId: a.id, detail: { ...input } }, c);
     return { ok: true };
@@ -143,8 +163,7 @@ export async function setMarkingPolicy(actor: Actor, assignmentId: string, input
 export async function recordMark(actor: Actor, assignmentId: string, input: { sessionId: string; stage: MarkStage; mark: number; feedback?: string; note?: string }) {
   return tx(async (c) => {
     const a = await assignmentFor(actor, assignmentId, c);
-    // Serialise marking on this assignment (release takes the same lock).
-    await c.query('select 1 from assignments where id = $1 for update', [a.id]);
+    // assignmentFor locks the assignment before reading release status or policy.
     if (a.marks_released_at) throw conflict('Marks for this assignment have been released and can no longer change.');
     const run = await one<{ id: string; status: string }>('select id, status from sim_sessions where id = $1 and assignment_id = $2', [input.sessionId, a.id], c);
     if (!run) throw notFound('That run is not part of this assignment.');
@@ -186,7 +205,7 @@ export async function releaseMarks(actor: Actor, assignmentId: string) {
   return tx(async (c) => {
     const a = await assignmentFor(actor, assignmentId, c);
     if (!isApprover(actor, a.organisation_id)) throw notFound('Assignment not found.');
-    await c.query('select 1 from assignments where id = $1 for update', [a.id]);
+    // assignmentFor locks the assignment before reading release status.
     if (a.marks_released_at) throw conflict('These marks have already been released.');
     const runs = await q<{ id: string; agreed: boolean }>(
       "select s.id, exists(select 1 from assessment_marks m where m.session_id = s.id and m.stage = 'agreed') as agreed from sim_sessions s where s.assignment_id = $1",

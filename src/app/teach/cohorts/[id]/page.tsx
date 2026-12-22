@@ -132,13 +132,15 @@ export default async function CohortPage({ params }: { params: Promise<{ id: str
                       <span className="muted">
                         Shared market · {a.market.teams.length ? a.market.teams.map((t) => `${t.label}${t.finished ? ' (finished)' : t.committed ? ' ✓' : ''}`).join(', ') : 'no team has started yet'}
                       </span>
-                      {a.market.playing && a.market.status !== 'completed' ? <CloseRound assignmentId={a.id} deciding={a.market.deciding} committed={a.market.committed} playing={a.market.playing} /> : null}
+                      {a.market.status === 'completed' ? <span className="small">Market complete. All teams have finished.</span> : a.market.playing > 0 ? <CloseRound key={`${a.id}-${a.market.deciding}`} assignmentId={a.id} deciding={a.market.deciding} committed={a.market.committed} playing={a.market.playing} /> : null}
                     </div>
                   ) : null}
-                  <div className="small">
-                    <span className="muted">Inject into every active run of this assignment:</span>
-                    <InjectEvent target={{ assignmentId: a.id }} events={a.instructorEvents} label={a.title} />
-                  </div>
+                  {d.runs.some((r) => r.assignment_id === a.id && r.status === 'active') ? (
+                    <div className="small">
+                      <span className="muted">Inject into every active run of this assignment:</span>
+                      <InjectEvent target={{ assignmentId: a.id }} events={a.instructorEvents} label={a.title} />
+                    </div>
+                  ) : null}
                 </li>
               ))}
             </ul>

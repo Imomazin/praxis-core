@@ -312,7 +312,11 @@ export function InjectEvent({ target, events, label }: { target: { runId: string
 
 export function CloseRound({ assignmentId, deciding, committed, playing }: { assignmentId: string; deciding: number; committed: number; playing: number }) {
   const [confirm, setConfirm] = useState(false);
+  const [lastClosed, setLastClosed] = useState<number | null>(null);
+  const [complete, setComplete] = useState(false);
   const { busy, run, note } = useAction();
+  if (complete) return <p className="small" role="status">Market complete. All teams have finished.</p>;
+  if (lastClosed === deciding) return <div className="small" role="status">Quarter {deciding} cleared. Updating market status…</div>;
   return (
     <div className="stack" style={{ gap: 6 }}>
       <div className="row">
@@ -327,7 +331,9 @@ export function CloseRound({ assignmentId, deciding, committed, playing }: { ass
               disabled={busy}
               onClick={() =>
                 run(async () => {
-                  const r = await api<{ period: number; filledFromDraft: string[] }>(`/api/assignments/${assignmentId}/close-round`, { method: 'POST' });
+                  const r = await api<{ period: number; completed: boolean; filledFromDraft: string[] }>(`/api/assignments/${assignmentId}/close-round`, { method: 'POST', json: { period: deciding } });
+                  setLastClosed(r.period);
+                  setComplete(r.completed);
                   setConfirm(false);
                   return `Quarter ${r.period} cleared.${r.filledFromDraft.length ? ` Submitted the saved draft for: ${r.filledFromDraft.join(', ')}.` : ''}`;
                 })
@@ -340,7 +346,7 @@ export function CloseRound({ assignmentId, deciding, committed, playing }: { ass
             </button>
           </>
         ) : (
-          <button type="button" className="btn btn-sm" onClick={() => setConfirm(true)} disabled={!playing}>
+          <button type="button" className="btn btn-sm" onClick={() => setConfirm(true)} disabled={!playing || busy}>
             Close round {deciding}
           </button>
         )}

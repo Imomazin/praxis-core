@@ -86,6 +86,8 @@ export async function joinCohort(actor: Actor, input: { joinCode: string }) {
     const cohort = await one<{ id: string; organisation_id: string; status: string; name: string }>('select id, organisation_id, status, name from cohorts where join_code = $1', [code], c);
     if (!cohort) throw notFound('No cohort matches that code. Check it with your facilitator.');
     if (cohort.status !== 'open') throw conflict('This cohort is not accepting new participants.');
+    await c.query('select id from organisations where id = $1 for update', [cohort.organisation_id]);
+    if (await one("select 1 from memberships m join roles r on r.id = m.role_id where m.user_id = $1 and m.organisation_id = $2 and r.key in ('admin','facilitator')", [actor.userId, cohort.organisation_id], c)) throw conflict('Teaching staff cannot enrol as participants in their own workspace.');
     await c.query(
       `insert into cohort_members (organisation_id, cohort_id, user_id, role) values ($1,$2,$3,'participant') on conflict (cohort_id, user_id) do nothing`,
       [cohort.organisation_id, cohort.id, actor.userId],
@@ -122,7 +124,7 @@ export async function listCohorts(actor: Actor) {
            from assignments a join scenario_versions v on v.id = a.scenario_version_id
            left join cohort_members m on m.cohort_id = a.cohort_id and m.user_id = $1
            left join sim_sessions s on s.assignment_id = a.id and (
-                (a.mode = 'individual' and s.owner_user_id = $1 and s.team_id is null) or (a.mode = 'team' and s.team_id = m.team_id))
+                (a.mode = 'individual' and s.owner_user_id = $1 and s.team_id is null) or (a.mode in ('team', 'market') and s.team_id = m.team_id))
           where a.cohort_id = any($2::uuid[]) order by a.created_at desc`,
         [actor.userId, participating.map((p) => p.cohort_id)],
       )
@@ -157,8 +159,11 @@ export async function assignTeam(actor: Actor, cohortId: string, input: { userId
       const t = await one('select 1 from teams where id = $1 and cohort_id = $2 for update', [input.teamId, cohort.id], c);
       if (!t) throw notFound('Team not found in this cohort.');
     }
-    const current = await one<{ team_id: string | null; team_role: string | null }>("select team_id, team_role from cohort_members where cohort_id = $1 and user_id = $2 and role = 'participant'", [cohort.id, input.userId], c);
+    const current = await one<{ team_id: string | null; team_role: string | null }>("select team_id, team_role from cohort_members where cohort_id = $1 and user_id = $2 and role = 'participant' for update", [cohort.id, input.userId], c);
     if (!current) throw notFound('That participant is not in this cohort.');
+    if (current.team_id !== input.teamId && (await one('select 1 from sim_sessions where cohort_id = $1 and (team_id = $2 or team_id = $3) limit 1', [cohort.id, current.team_id, input.teamId], c))) {
+      throw conflict('Team membership cannot change once either team has started an assignment. Executive roles may still change.');
+    }
     // An omitted role keeps the member's role while they stay in the same team; moving team clears it.
     const role = input.teamRole !== undefined ? (input.teamRole?.trim() ? input.teamRole.trim() : null) : current.team_id === input.teamId ? current.team_role : null;
     if (role && !input.teamId) throw badRequest('Place the participant in a team before giving them a role.');

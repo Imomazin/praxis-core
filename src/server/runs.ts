@@ -87,9 +87,9 @@ const RUN_COLUMNS = `id, organisation_id, lab, scenario_version_id, assignment_i
 // ---------------------------------------------------------------------------
 
 async function accessFor(actor: Actor, run: Pick<RunRow, 'owner_user_id' | 'team_id' | 'organisation_id'>, db?: pg.PoolClient): Promise<Access | null> {
-  if (run.owner_user_id === actor.userId) return 'owner';
+  if (!run.team_id && run.owner_user_id === actor.userId) return 'owner';
   if (run.team_id) {
-    const m = await one('select 1 from cohort_members where team_id = $1 and user_id = $2', [run.team_id, actor.userId], db);
+    const m = await one("select 1 from cohort_members where team_id = $1 and user_id = $2 and role = 'participant'", [run.team_id, actor.userId], db);
     if (m) return 'team';
   }
   if (hasOrgRole(actor, run.organisation_id, ['facilitator', 'admin'])) {
@@ -136,17 +136,14 @@ export async function createRun(actor: Actor, input: CreateRunInput, meta: { ip?
     let market: { id: string; label: string } | null = null;
 
     if (input.assignmentId) {
-      const a = await one<{ id: string; organisation_id: string; cohort_id: string; scenario_version_id: string; difficulty: Difficulty; mode: string; seed: string; title: string; status: string; opens_at: string | null; closes_at: string | null }>(
-        'select id, organisation_id, cohort_id, scenario_version_id, difficulty, mode, seed, title, status, opens_at, closes_at from assignments where id = $1',
+      const a = await one<{ id: string; organisation_id: string; cohort_id: string; scenario_version_id: string; difficulty: Difficulty; mode: string; seed: string; title: string; status: string; opens_at: string | null; closes_at: string | null; marks_released_at: string | null }>(
+        'select id, organisation_id, cohort_id, scenario_version_id, difficulty, mode, seed, title, status, opens_at, closes_at, marks_released_at from assignments where id = $1 for update',
         [input.assignmentId],
         c,
       );
       if (!a) throw notFound('Assignment not found.');
-      const member = await one<{ role: string; team_id: string | null }>('select role, team_id from cohort_members where cohort_id = $1 and user_id = $2', [a.cohort_id, actor.userId], c);
+      const member = await one<{ role: string; team_id: string | null }>('select role, team_id from cohort_members where cohort_id = $1 and user_id = $2 for update', [a.cohort_id, actor.userId], c);
       if (!member || member.role !== 'participant') throw notFound('Assignment not found.');
-      if (a.status !== 'active') throw conflict('This assignment is closed.');
-      if (a.opens_at && new Date(a.opens_at) > new Date()) throw conflict('This assignment has not opened yet.');
-      if (a.closes_at && new Date(a.closes_at) < new Date()) throw conflict('This assignment has closed.');
       if ((a.mode === 'team' || a.mode === 'market') && !member.team_id) throw conflict('Your facilitator has not placed you in a team yet.');
       teamId = a.mode === 'team' || a.mode === 'market' ? member.team_id : null;
       // One run per participant (or per team) per assignment: return the existing one.
@@ -156,6 +153,10 @@ export async function createRun(actor: Actor, input: CreateRunInput, meta: { ip?
         c,
       );
       if (existing) return { id: existing.id, existing: true };
+      if (a.marks_released_at) throw conflict('Marks have been released for this assignment; new runs cannot start.');
+      if (a.status !== 'active') throw conflict('This assignment is closed.');
+      if (a.opens_at && new Date(a.opens_at) > new Date()) throw conflict('This assignment has not opened yet.');
+      if (a.closes_at && new Date(a.closes_at) < new Date()) throw conflict('This assignment has closed.');
       version = await getScenarioVersion(a.scenario_version_id, c);
       organisationId = a.organisation_id;
       difficulty = a.difficulty;
@@ -248,8 +249,8 @@ export async function listRuns(actor: Actor) {
     `select s.id, s.lab, s.title, s.difficulty, s.status, s.current_period, s.total_periods, s.is_practice, s.assignment_id, s.team_id,
             s.updated_at, s.created_at, s.state, v.scenario_key
        from sim_sessions s join scenario_versions v on v.id = s.scenario_version_id
-      where s.owner_user_id = $1
-         or s.team_id in (select team_id from cohort_members where user_id = $1 and team_id is not null)
+      where (s.team_id is null and s.owner_user_id = $1)
+         or s.team_id in (select team_id from cohort_members where user_id = $1 and team_id is not null and role = 'participant')
       order by s.updated_at desc limit 100`,
     [actor.userId],
   );
@@ -364,6 +365,7 @@ export async function saveDraft(actor: Actor, runId: string, input: { decisions:
     const { run, access } = await loadRun(actor, runId, { lock: true, db: c });
     if (!isParticipant(access)) throw forbidden('Only participants can edit decisions.');
     if (run.status !== 'active') throw conflict('This run has finished.');
+    if (run.market_id && await one('select 1 from sim_market_submissions where session_id = $1 and period = $2', [run.id, run.current_period + 1], c)) throw conflict('This quarter has already been committed. Wait for the market to clear.');
     const rights = await rightsOf(actor, run, c);
     let decisions = input.decisions;
     let register = input.register;

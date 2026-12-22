@@ -3,6 +3,8 @@ import Link from 'next/link';
 import { pageActor, load } from '@/server/pages';
 import { listCohorts } from '@/server/cohorts';
 import { CreateInstitution, CreateCohort } from '@/components/TeachActions';
+import { listWorkspaceStaff } from '@/server/staff';
+import { StaffAccess } from '@/components/StaffAccess';
 
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = { title: 'Command centre' };
@@ -10,7 +12,9 @@ export const metadata: Metadata = { title: 'Command centre' };
 export default async function Teach() {
   const actor = await pageActor('/teach');
   const { facilitating } = await load('/teach', () => listCohorts(actor));
-  const orgs = actor.memberships.filter((m) => !m.isPersonal && (m.role === 'facilitator' || m.role === 'admin')).map((m) => ({ id: m.organisationId, name: m.organisationName }));
+  const orgs = Array.from(new Map(actor.memberships.filter((m) => !m.isPersonal && (m.role === 'facilitator' || m.role === 'admin')).map((m) => [m.organisationId, { id: m.organisationId, name: m.organisationName }])).values());
+  const adminOrgs = orgs.filter(o => actor.memberships.some(m => m.organisationId === o.id && m.role === 'admin'));
+  const staff = await load('/teach', () => listWorkspaceStaff(actor));
   return (
     <div className="wrap" style={{ paddingTop: 40, paddingBottom: 80 }}>
       <div className="stack" style={{ gap: 4 }}>
@@ -51,6 +55,7 @@ export default async function Teach() {
               <h2 style={{ fontSize: 20 }}>New cohort</h2>
               <CreateCohort organisations={orgs} />
             </div>
+            {adminOrgs.length ? <StaffAccess organisations={adminOrgs} staff={staff} /> : null}
             <details className="panel disclosure">
               <summary>Create another teaching workspace</summary>
               <div style={{ marginTop: 12 }}>

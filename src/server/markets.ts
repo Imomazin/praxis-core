@@ -28,6 +28,8 @@ import type { CapstoneConfig, CapstoneState } from '@/engine/capstone/types';
 import { stepCapstone, defaultCapstoneDecisions } from '@/engine/capstone/model';
 import { clearCapstoneMarket, marketSetup, roundContext, type MarketRound, type MarketSetup } from '@/engine/capstone/market';
 import { deriveSeed } from '@/engine/kernel/rng';
+import { registerEntry } from './schemas';
+import { z } from 'zod';
 
 export interface MarketRow {
   id: string;
@@ -48,6 +50,7 @@ interface MarketRun {
   difficulty: CapstoneState['difficulty'];
   state: CapstoneState;
   draft: unknown;
+  draft_register: unknown;
   team_id: string | null;
   market_label: string | null;
 }
@@ -64,7 +67,7 @@ interface SubmissionRow {
 }
 
 const MARKET_COLUMNS = 'id, organisation_id, assignment_id, seed, period, status, setup';
-const RUN_COLS = 'id, organisation_id, scenario_version_id, team_id, status, current_period, difficulty, state, draft, market_label';
+const RUN_COLS = 'id, organisation_id, scenario_version_id, team_id, status, current_period, difficulty, state, draft, draft_register, market_label';
 
 /** Each team's own seed: private draws (initiatives, breakdowns, audits) differ between teams. */
 export const teamSeed = (marketSeed: number, teamId: string) => deriveSeed(marketSeed, `team:${teamId}`) % 2_147_483_646 || 1;
@@ -138,7 +141,7 @@ export async function submitToMarket(actor: Actor, run: { id: string; market_id:
 }
 
 /** Facilitator closes the round: teams that have not committed are submitted with their saved draft. */
-export async function closeRound(actor: Actor, assignmentId: string) {
+export async function closeRound(actor: Actor, assignmentId: string, expectedPeriod?: number) {
   return tx(async (c) => {
     const a = await one<{ id: string; organisation_id: string }>('select id, organisation_id from assignments where id = $1', [assignmentId], c);
     if (!a || !hasOrgRole(actor, a.organisation_id, ['facilitator', 'admin'])) throw notFound('Assignment not found.');
@@ -148,6 +151,7 @@ export async function closeRound(actor: Actor, assignmentId: string) {
     const active = runs.filter((r) => r.status === 'active');
     if (!active.length) throw conflict('No team in this market is still playing.');
     const period = m.period + 1;
+    if (expectedPeriod !== undefined && expectedPeriod !== period) throw conflict(`This market is now deciding quarter ${period}. Reload before closing the round.`);
     const version = await getScenarioVersion(active[0].scenario_version_id, c);
     const config = version.config as CapstoneConfig;
     const existing = await q<{ session_id: string }>('select session_id from sim_market_submissions where market_id = $1 and period = $2', [m.id, period], c);
@@ -155,22 +159,26 @@ export async function closeRound(actor: Actor, assignmentId: string) {
     for (const r of active) {
       if (existing.some((x) => x.session_id === r.id)) continue;
       let decisions: unknown = r.draft ?? defaultCapstoneDecisions(config, r.state);
+      const saved = z.array(registerEntry).max(40).safeParse(r.draft_register ?? []);
+      let register = r.draft && saved.success ? saved.data.map((entry) => ({ ...entry, period })) : [];
       try {
         stepCapstone(config, r.state, decisions);
       } catch {
         decisions = defaultCapstoneDecisions(config, r.state);
+        register = [];
       }
       const key = `facilitator-close-${period}`;
       await c.query(
         `insert into sim_market_submissions (organisation_id, market_id, session_id, period, submitted_by, decisions, register, idempotency_key, request_hash, closed_by_facilitator)
-         values ($1,$2,$3,$4,$5,$6,'[]',$7,$8,true)`,
-        [r.organisation_id, m.id, r.id, period, actor.userId, JSON.stringify(decisions), key, hashValue({ period, decisions, register: [] })],
+         values ($1,$2,$3,$4,$5,$6,$7,$8,$9,true)`,
+        [r.organisation_id, m.id, r.id, period, actor.userId, JSON.stringify(decisions), JSON.stringify(register), key, hashValue({ period, decisions, register })],
       );
       filled.push(r.market_label ?? r.id);
     }
     await audit({ organisationId: a.organisation_id, actorUserId: actor.userId, action: 'market.close_round', entityType: 'assignment', entityId: assignmentId, detail: { period, filled } }, c);
     const cleared = await clearIfReady(c, m, runs, actor.userId, true);
-    return { period, cleared, filledFromDraft: filled };
+    const updated = await marketForAssignment(assignmentId, c);
+    return { period, cleared, completed: updated?.status === 'completed', filledFromDraft: filled };
   });
 }
 

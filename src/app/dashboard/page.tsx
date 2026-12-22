@@ -42,6 +42,11 @@ export default async function Dashboard() {
         ) : null}
       </div>
 
+      <details className="panel disclosure" style={{ marginTop: 16 }}>
+        <summary>Account ID for a facilitator appointment</summary>
+        <p className="small muted">Share this account ID and your registered email only with the workspace administrator who will appoint you.</p>
+        <p className="small mono" style={{ overflowWrap: 'anywhere' }}>{actor.userId}</p>
+      </details>
       <section className="section-tight stack-lg">
         <h2>In progress</h2>
         {active.length ? (
