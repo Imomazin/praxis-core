@@ -40,6 +40,7 @@ import { cloneState } from '@/engine/kernel/math';
 import type { CapstoneConfig, CapstoneState } from '@/engine/capstone/types';
 import { assertNever } from '@/engine/registry';
 import { confidenceBand } from '@/engine/capstone/model';
+import { previewCapstone, capstoneCounterfactual, type CapstoneBranchInput } from '@/engine/capstone/analysis';
 
 export interface RunRow {
   id: string;
@@ -431,7 +432,9 @@ export async function previewRun(actor: Actor, runId: string, draft: unknown) {
   const lab = run.lab;
   switch (lab) {
     case 'capstone':
-      throw badRequest('Decision previews are not yet available in the capstone: a preview would have to simulate the board and the initiative portfolio as well as the enterprise.');
+      if (!DIFFICULTY_PROFILES[run.difficulty].previewAllowed) throw forbidden('Decision previews are not available at this difficulty.');
+      // Simulates the participant's information set only: see src/engine/capstone/analysis.ts.
+      return { lab: 'capstone' as const, preview: previewCapstone(version.config as CapstoneConfig, run.state as CapstoneState, draft, 60) };
     case 'core':
       // Difficulty changes mechanics: at some levels decisions must be made without a preview.
       if (!DIFFICULTY_PROFILES[run.difficulty].previewAllowed) throw forbidden('Decision previews are not available at this difficulty.');
@@ -494,8 +497,15 @@ export async function counterfactual(actor: Actor, runId: string, input: { fromP
   let result: unknown;
   const lab = run.lab;
   switch (lab) {
-    case 'capstone':
-      throw badRequest('Counterfactual branches are not yet available in the capstone. Use the programme and intelligence reveal in the debrief.');
+    case 'capstone': {
+      const raw = (input.decisions && typeof input.decisions === 'object' ? input.decisions : {}) as Record<string, unknown>;
+      const branch: CapstoneBranchInput = {};
+      if ('posture' in raw) branch.posture = typeof raw.posture === 'string' ? (raw.posture as CapstoneBranchInput['posture']) : null;
+      if (Array.isArray(raw.propose)) branch.propose = raw.propose.filter((x): x is string => typeof x === 'string').slice(0, 20);
+      if (raw.initiatives && typeof raw.initiatives === 'object') branch.initiatives = Object.fromEntries(Object.entries(raw.initiatives as Record<string, unknown>).filter(([, v]) => typeof v === 'string').slice(0, 20)) as CapstoneBranchInput['initiatives'];
+      result = capstoneCounterfactual(version.config as CapstoneConfig, initial as CapstoneState, run.state as CapstoneState, input.fromPeriod, branch);
+      break;
+    }
     case 'core':
       result = runCounterfactual(version.config as CoreConfig, initial as CoreState, run.state as CoreState, input.fromPeriod, input.decisions as CoreDecisions);
       break;

@@ -7,6 +7,7 @@ import type { CapstoneDebrief } from '@/engine/capstone/debrief';
 import type { CapstoneConfig, CapstoneState } from '@/engine/capstone/types';
 import type { ScenarioMeta } from '@/engine/scenario';
 import { money } from '@/lib/format';
+import { CapstoneBranch, type BranchQuarter } from './CapstoneBranch';
 
 export type CapstoneDebriefData = CapstoneDebrief & {
   run: { id: string; title: string };
@@ -23,6 +24,18 @@ export function CapstoneDebriefView({ data }: { data: CapstoneDebriefData }) {
     const q0 = data.config.enterprise.startQuarter - 1 + (p - 1);
     return `Q${(q0 % 4) + 1} ${data.config.enterprise.startYear + Math.floor(q0 / 4)}`;
   };
+  const initOf = (pid: string) => s.projects.find((p) => p.id === pid);
+  const branchQuarters: BranchQuarter[] = s.history.map((h) => ({
+    period: h.period,
+    label: quarter(h.period),
+    // Posture in force when the quarter was decided (the committed choice that quarter).
+    posture: h.decisions.board.posture,
+    propose: h.decisions.board.propose,
+    running: Object.entries(h.decisions.board.projects).flatMap(([pid, action]) => {
+      const p = initOf(pid);
+      return p ? [{ initiativeId: p.initiativeId, name: p.name, action }] : [];
+    }),
+  }));
   return (
     <div className="cmd lab-capstone">
       <header className="cmd-strip">
@@ -113,6 +126,7 @@ export function CapstoneDebriefView({ data }: { data: CapstoneDebriefData }) {
           </div>
           <p className="tiny muted">Decision quality {data.quality.decisionQuality ?? '—'} / 100 · outcome quality {data.quality.outcomeQuality ?? '—'} / 100 (both suggested).</p>
         </section>
+        <CapstoneBranch runId={data.run.id} cur={cur} quarters={branchQuarters} initiatives={data.config.initiatives.map((i) => ({ id: i.id, name: i.name }))} postures={data.config.postures.map((p) => ({ id: p.id, name: p.name }))} />
       </div>
     </div>
   );

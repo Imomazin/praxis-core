@@ -40,6 +40,35 @@ Three of these properties are enforced as tests ("calibration properties" in `te
 ## Known limitations
 
 - There is no terminal-value or enterprise-position measure, so cumulative economic profit understates capability built late in the campaign.
-- Previews and counterfactual branches are not available for capstone runs.
+- Previews cover one quarter only and simulate the participant's information set, not the actual world (see below). There is still no attribution or luck analysis for the capstone.
 - There is no multiplayer market clearing: each team plays its own world against scripted competitors.
 - All parameters are illustrative assumptions. Nothing here is an estimate of real project performance.
+
+## Previews and counterfactual branches
+
+**Preview (during play).** This is on the server, takes about 0.5 s and is not available at difficulties without previews. It simulates the next quarter in 60 worlds, but only the world the participant's own information describes:
+
+- **Events:** scenario events that have not yet fired are removed, and queued instructor events are dropped.
+- **Running initiatives:** their true cost, duration, progress and reporting bias are discarded. In each world they are redrawn from the published reference-class prior below, conditioned on the business case, spend to date, the quarters the initiative has been active, its pace and the latest audit.
+- **Initiatives proposed in the draft:** drawn from the same published prior.
+- **Strategic fit:** uses the published label: strong fit 0.6, fits 0.3, neutral 0, conflicts −0.5.
+- **Investigations:** left out.
+
+The reference-class prior (`PREVIEW_PRIOR` in `src/engine/capstone/analysis.ts`):
+
+| Quantity | Median overrun | Log-normal spread |
+| --- | --- | --- |
+| Cost | +6% | 0.2 |
+| Duration | +8% | 0.3 |
+
+Reporting optimism is drawn uniformly between 5 and 20 points.
+
+This is a teaching assumption. It is not an empirical estimate.
+
+Tests assert that the preview is identical when any of these change:
+- the run's hidden initiative truths or rumour findings;
+- unfired event effects;
+- the scenario's hidden uncertainty parameters;
+- investigations or queued instructor events.
+
+**Branch (after the run).** The participant picks a quarter and changes the posture, the initiatives proposed and the action on any running initiative. The rest of the campaign is then replayed in the same world, holding the operating decisions and later board choices. Later actions follow the initiative rather than the project id, so "cancel the planning system in Q6" still applies if it started a quarter later. It is open-loop, so it understates a participant who would have adapted.

@@ -32,7 +32,7 @@
 | Password reset, account deletion, email | Not built | |
 | SSO, LTI, billing, analytics, AI | Not started | Integration register |
 | Capstone multiplayer (shared market clearing, round locking, role permissions) | Not started | Teams share one run, as for CORE |
-| Capstone decision previews and counterfactual branches | Not built | API returns an explicit "not yet available" error |
+| Capstone decision previews (information set, one quarter) and board-level counterfactual branches | Browser verified (local production build); not deployed | `tests/engine/capstone-analysis.test.ts` (7, including hidden-state invariance), API test (no hidden keys in the preview response; branches refused while active), capstone journey steps 7 and 11 |
 | PRAXIS COMMAND identity site-wide (dark default, briefing light, print) | Browser verified (local production build); not deployed | `tests/e2e/theme-check.mjs`: 15 pages × 2 themes × 5 widths, 0 overflow, 0 axe violations |
 | OPERATIONS laboratory: formative and institutional | Browser verified (local production build); not deployed | Three contexts as saved, cohort-assignable runs with difficulty mechanics, instructor events, previews, open-loop branches, replay verification and a paired-world debrief. Evidence: `tests/engine/operations-lab.test.ts` (11), API cohort test, `tests/e2e/operations-journey.mjs` (7/7), `docs/scenarios/operations-institutional.md` |
 | STRATEGY, LEADERSHIP, STUDIO labs | Not started | Shown as "in development", with no actions |

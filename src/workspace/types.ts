@@ -5,6 +5,7 @@ import type { PiDecisions } from '@/engine/pi/types';
 import type { PreviewResult } from '@/engine/core/analysis';
 import type { CapstoneParticipantView, CapstonePublicConfig } from '@/engine/capstone/views';
 import type { CapstoneDecisions } from '@/engine/capstone/types';
+import type { CapstonePreview } from '@/engine/capstone/analysis';
 import type { ScheduleRiskResult } from '@/engine/pi/cpm';
 import type { OperationsLabConfig, OperationsLabState, previewOperationsLab } from '@/engine/operations/lab';
 import type { OperationsDecision } from '@/engine/operations/model';
@@ -69,7 +70,7 @@ export interface OperationsWorkspaceData extends Base {
 export type OperationsPreview = ReturnType<typeof previewOperationsLab>;
 export type WorkspaceData = CoreWorkspaceData | PiWorkspaceData | CapstoneWorkspaceData | OperationsWorkspaceData;
 
-export type PreviewResponse = { lab: 'core'; preview: PreviewResult } | { lab: 'pi'; scheduleRisk: ScheduleRiskResult } | { lab: 'operations'; preview: OperationsPreview };
+export type PreviewResponse = { lab: 'core'; preview: PreviewResult } | { lab: 'pi'; scheduleRisk: ScheduleRiskResult } | { lab: 'operations'; preview: OperationsPreview } | { lab: 'capstone'; preview: CapstonePreview };
 
 export interface Adapter {
   mode: 'server' | 'demo';

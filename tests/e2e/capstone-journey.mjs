@@ -125,7 +125,7 @@ await step('every room renders and passes axe', async () => {
 
 async function commit() {
   await page.getByRole('button', { name: /^Review and commit/ }).click();
-  const before = await page.locator('#reveal-h').textContent().catch(() => null);
+  const before = (await page.locator('#reveal-h').count()) ? await page.locator('#reveal-h').textContent() : null;
   await page.getByRole('button', { name: 'Commit quarter' }).click();
   await page.getByRole('button', { name: 'Commit quarter' }).waitFor({ state: 'detached', timeout: 30000 });
   await page.waitForFunction((b) => { const h = document.querySelector('#reveal-h'); return h && h.textContent !== b; }, before, { timeout: 30000 });
@@ -149,6 +149,18 @@ await step('commission an audit and see the finding next quarter', async () => {
   await checkLeaks(page, 'after-q2');
 });
 
+await step('preview the next quarter on the information set', async () => {
+  const res = page.waitForResponse((r) => r.url().includes('/preview') && r.request().method() === 'POST');
+  await page.getByRole('button', { name: /^Preview Q/ }).click();
+  const body = await (await res).text();
+  for (const h of [...HIDDEN, 'finding', '"seed"']) if (body.includes(h)) report.leaks.push({ label: 'preview response', marker: h });
+  await page.getByRole('heading', { name: /^Preview: Q\d \d{4} across 60 worlds/ }).waitFor();
+  await shot(page, '10b-preview', true);
+  await axe(page, 'preview');
+  await checkLeaks(page, 'preview');
+  await page.getByRole('button', { name: 'Close preview' }).click();
+});
+
 await step('play to the end of the campaign', async () => {
   for (let i = 0; i < 10; i++) {
     if (await page.getByRole('link', { name: 'Open the debrief' }).isVisible()) break;
@@ -165,6 +177,18 @@ await step('debrief reveals programmes, intelligence and the board', async () =>
   await page.getByRole('heading', { name: /Programme reveal/ }).waitFor();
   await shot(page, '12-debrief', true);
   await axe(page, 'debrief');
+});
+
+await step('debrief branch: change quarter 1 board decisions and replay', async () => {
+  await page.getByRole('heading', { name: /Change one quarter/ }).waitFor();
+  await page.getByLabel('Quarter to change').selectOption({ index: 0 });
+  const boxes = page.getByRole('group', { name: 'Initiatives proposed to the board' }).getByRole('checkbox', { checked: true });
+  if ((await boxes.count()) === 0) throw new Error('No initiatives were proposed in quarter 1');
+  await boxes.first().uncheck();
+  await page.getByRole('button', { name: 'Replay with this change' }).click();
+  await page.getByRole('table', { name: /Your campaign against the branch/ }).waitFor();
+  await shot(page, '12b-branch', true);
+  await axe(page, 'debrief-branch');
 });
 
 await step('mobile layout (390px) has no horizontal overflow', async () => {

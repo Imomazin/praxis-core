@@ -9,7 +9,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
-const MARKERS = ['capstone:project', 'capstone:intel', 'costUncertainty', 'durationUncertainty', 'service and returns centre', 'neighbouring plant', 'asked about display space'];
+const MARKERS = ['capstone:project', 'capstone:intel', 'costUncertainty', 'durationUncertainty', 'service and returns centre', 'neighbouring plant', 'asked about display space', 'capstone-preview-', 'preview:project:'];
 const root = '.next/static';
 const files = [];
 const walk = (d) => {

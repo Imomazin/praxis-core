@@ -205,8 +205,14 @@ describe.skipIf(!safe)('platform (database)', () => {
       for (const hidden of ['costUncertainty', 'durationUncertainty', 'strategicFit', '"finding"', 'reliability":0', '"events":[{']) expect(cfg, hidden).not.toContain(hidden);
       // The audit revealed a finding to the participant.
       expect(text).toContain('Independent audit');
-      // Previews and counterfactuals are honestly unavailable in the capstone.
-      await expect(runs.previewRun(actor, id, r.draft)).rejects.toThrow(/not yet available/);
+      // The preview runs on the participant's information set and returns distributions only.
+      const pv = (await runs.previewRun(actor, id, r.draft)) as { lab: string; preview: Record<string, unknown> };
+      expect(pv.lab).toBe('capstone');
+      const pvText = JSON.stringify(pv);
+      for (const hidden of ['trueCost', 'trueQuarters', 'trueProgress', 'reportingBias', 'finding', '"seed"']) expect(pvText, hidden).not.toContain(hidden);
+      expect((await runs.getRun(actor, id)).run.rowVersion).toBe(r.run.rowVersion);
+      // Branches are refused while the run is active.
+      await expect(runs.counterfactual(actor, id, { fromPeriod: 1, decisions: {} })).rejects.toMatchObject({ status: 409 });
       for (let p = 3; p <= r.run.totalPeriods && r.run.status === 'active'; p++) r = await runs.submitPeriod(actor, id, { period: p, decisions: r.draft, register: [], idempotencyKey: `c${p}` });
       expect(r.run.status).not.toBe('active');
       const v = await runs.verifyRun(actor, id);
@@ -217,7 +223,9 @@ describe.skipIf(!safe)('platform (database)', () => {
       expect(dd.programmes.length).toBe(2);
       expect(dd.programmes[0].trueCost).toBeGreaterThan(0);
       expect(dd.intelligence.investigated).toBe(1);
-      await expect(runs.counterfactual(actor, id, { fromPeriod: 1, decisions: {} })).rejects.toThrow(/not yet available/);
+      const cf = (await runs.counterfactual(actor, id, { fromPeriod: 1, decisions: { propose: ['academy'] } })) as { result: { kind: string; original: { programmeSpend: number }; branch: { programmeSpend: number } } };
+      expect(cf.result.kind).toBe('open-loop');
+      expect(cf.result.branch.programmeSpend).toBeLessThan(cf.result.original.programmeSpend);
     });
   });
 

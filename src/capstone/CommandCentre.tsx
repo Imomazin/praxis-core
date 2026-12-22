@@ -11,6 +11,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { CapstoneWorkspaceData, Adapter, RegisterDraft } from '@/workspace/types';
+import type { CapstonePreview } from '@/engine/capstone/analysis';
 import type { CapstoneDecisions, Posture, ProjectAction } from '@/engine/capstone/types';
 import type { CoreDecisions } from '@/engine/core/types';
 import { DIFFICULTY_PROFILES } from '@/engine/kernel/types';
@@ -41,6 +42,8 @@ export function CommandCentre({ initial, adapter }: { initial: CapstoneWorkspace
   const [revealed, setRevealed] = useState(false);
   const [saveState, setSaveState] = useState<'saved' | 'dirty' | 'saving' | 'conflict'>('saved');
   const [announce, setAnnounce] = useState('');
+  const [preview, setPreview] = useState<{ p: CapstonePreview; stale: boolean } | null>(null);
+  const [previewing, setPreviewing] = useState(false);
   const rowVersion = useRef(initial.run.rowVersion);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -99,12 +102,31 @@ export function CommandCentre({ initial, adapter }: { initial: CapstoneWorkspace
     const n = clone(d);
     fn(n);
     setD(n);
+    setPreview((pv) => (pv ? { ...pv, stale: true } : pv));
     touch(n, reg);
   };
   const updateCore = (fn: (x: CoreDecisions) => void) => update((x) => fn(x.core));
   const updateReg = (r: RegisterDraft) => {
     setReg(r);
     touch(d, r);
+  };
+
+  const previewAllowed = DIFFICULTY_PROFILES[run.difficulty as keyof typeof DIFFICULTY_PROFILES]?.previewAllowed ?? false;
+  const runPreview = async () => {
+    setPreviewing(true);
+    setError(null);
+    try {
+      const r = await adapter.preview(d);
+      if (r.lab === 'capstone') {
+        setPreview({ p: r.preview, stale: false });
+        setAnnounce('Preview ready.');
+        requestAnimationFrame(() => document.getElementById('cap-preview-h')?.scrollIntoView({ block: 'start' }));
+      }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'The preview could not be run.');
+    } finally {
+      setPreviewing(false);
+    }
   };
 
   const commit = async () => {
@@ -121,6 +143,7 @@ export function CommandCentre({ initial, adapter }: { initial: CapstoneWorkspace
       rowVersion.current = out.run.rowVersion;
       setSaveState('saved');
       setConfirming(false);
+      setPreview(null);
       setRevealed(true);
       setRoom('situation');
       setAnnounce(`${qLabel(next)} results are in.`);
@@ -450,6 +473,7 @@ export function CommandCentre({ initial, adapter }: { initial: CapstoneWorkspace
           <section className="panel">{last ? <StatementsView s={last.statements} cur={cur} label={last.label} /> : <p className="small muted">The first statements appear after quarter 1.</p>}</section>
         ) : null}
 
+        {preview && canDecide ? <PreviewPanel pv={preview.p} stale={preview.stale} cur={cur} qLabel={qLabel} config={config} onClose={() => setPreview(null)} /> : null}
         <ErrorNote error={error} />
       </div>
 
@@ -470,14 +494,65 @@ export function CommandCentre({ initial, adapter }: { initial: CapstoneWorkspace
                 <button type="button" className="btn btn-ghost" onClick={() => setConfirming(false)} disabled={busy}>Back</button>
               </div>
             ) : (
+              <div className="row">
+              {previewAllowed ? (
+                <button type="button" className="btn" onClick={runPreview} disabled={previewing}>
+                  {previewing ? <span className="spinner" aria-hidden="true" /> : null}Preview {qLabel(next)}
+                </button>
+              ) : null}
               <button type="button" className="btn btn-lab" onClick={() => (d.board.posture ? setConfirming(true) : (setRoom('board'), setError('Commit to a competitive posture in the Boardroom before the first quarter.')))}>
                 Review and commit {qLabel(next)}
               </button>
+              </div>
             )}
           </div>
         </div>
       ) : null}
     </div>
+  );
+}
+
+function PreviewPanel({ pv, stale, cur, qLabel, config, onClose }: { pv: CapstonePreview; stale: boolean; cur: string; qLabel: (p: number) => string; config: CapstoneWorkspaceData['config']; onClose: () => void }) {
+  const m = (v: number) => money(v, cur);
+  const rows: [string, CapstonePreview['metrics'][keyof CapstonePreview['metrics']], (v: number) => string][] = [
+    ['Revenue', pv.metrics.revenue, m],
+    ['Net income', pv.metrics.netIncome, m],
+    ['Closing cash', pv.metrics.cash, m],
+    ['Programme spend', pv.metrics.programmeSpend, m],
+    ['Board confidence', pv.metrics.boardConfidence, (v) => String(Math.round(v * 100))],
+  ];
+  const name = (id: string) => config.initiatives.find((i) => i.id === id)?.name ?? id;
+  return (
+    <section className="panel stack" role="region" aria-labelledby="cap-preview-h" style={{ gap: 12 }}>
+      <div className="row" style={{ justifyContent: 'space-between' }}>
+        <h2 id="cap-preview-h" style={{ fontSize: 20 }}>Preview: {qLabel(pv.quarter)} across {pv.worlds} worlds</h2>
+        <button type="button" className="btn btn-ghost btn-sm" onClick={onClose}>Close preview</button>
+      </div>
+      {stale ? <p className="small" role="status">You have changed decisions since this preview. Run it again to see their effect.</p> : null}
+      <div className="table-wrap" tabIndex={0} role="region" aria-label="Preview distribution (scrolls horizontally on narrow screens)">
+        <table className="data">
+          <caption>Simulated range for next quarter</caption>
+          <thead>
+            <tr><th scope="col">Measure</th><th scope="col" className="n">10th pct</th><th scope="col" className="n">Median</th><th scope="col" className="n">90th pct</th></tr>
+          </thead>
+          <tbody>
+            {rows.map(([k, dist, f]) => (
+              <tr key={k}><th scope="row">{k}</th><td className="n">{f(dist.p10)}</td><td className="n">{f(dist.p50)}</td><td className="n">{f(dist.p90)}</td></tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <ul className="list-plain small stack" style={{ gap: 4 }}>
+        <li>Chance of drawing on the revolving facility: <b className="num">{pct(pv.probabilityRevolver, 0)}</b>; emergency borrowing: <b className="num">{pct(pv.probabilityEmergency, 0)}</b></li>
+        {pv.proposals.map((x) => (
+          <li key={x.initiativeId}>{name(x.initiativeId)}: {x.approved ? 'the board would approve it' : 'the board would decline it'}. {x.reason}</li>
+        ))}
+        {pv.completion.map((c) => (
+          <li key={c.projectId}>{c.name}: completes this quarter in <b className="num">{pct(c.probability, 0)}</b> of worlds (estimated from the published prior, your reports and audits)</li>
+        ))}
+      </ul>
+      <p className="tiny muted">{pv.basis}</p>
+    </section>
   );
 }
 
