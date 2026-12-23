@@ -426,9 +426,9 @@ describe.skipIf(!safe)('platform (database)', () => {
       const committed = await db.q<{ decisions: { core: { finance: { dividend: number } } }; submitted_by: string }>('select decisions, submitted_by from sim_decisions where session_id = $1 and period = 1', [runId]);
       expect(committed[0].decisions.core.finance.dividend).toBe(12345);
       expect(committed[0].submitted_by).toBe(ceo.actor.userId);
-      // Moving a member to another team clears their role.
-      await cohorts.assignTeam(facActor, cohort.id, { userId: fin.actor.userId, teamId: other.id });
-      expect((await db.q<{ team_role: string | null }>('select team_role from cohort_members where user_id = $1', [fin.actor.userId]))[0].team_role).toBeNull();
+      // Once a team has started, membership is frozen (roles may still change), so the finance director keeps their seat and role.
+      await expect(cohorts.assignTeam(facActor, cohort.id, { userId: fin.actor.userId, teamId: other.id })).rejects.toMatchObject({ status: 409 });
+      expect((await db.q<{ team_role: string | null }>('select team_role from cohort_members where user_id = $1', [fin.actor.userId]))[0].team_role).toBe('finance');
       const actions = (await db.q<{ action: string }>('select action from audit_log where organisation_id = $1', [inst.id])).map((x) => x.action);
       expect(actions).toContain('team.assign');
     });
