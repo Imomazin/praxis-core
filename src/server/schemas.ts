@@ -62,7 +62,9 @@ export const injectionBody = z
   .object({ runId: z.string().uuid().optional(), assignmentId: z.string().uuid().optional(), eventId: z.string().max(80), note: z.string().max(500).optional() })
   .refine((v) => Boolean(v.runId) !== Boolean(v.assignmentId), 'Give either runId or assignmentId.');
 
-export const markingPolicyBody = z.object({ secondMarking: z.boolean(), threshold: z.number().min(0).max(100) });
+export const markingPolicyBody = z.object({ secondMarking: z.boolean(), threshold: z.number().min(0).max(100), exam: z.boolean().optional() });
+/** Exam answers: question id to a number, a numeric string, an option id or written text. Validated against the paper on the server. */
+export const examAnswersBody = z.object({ answers: z.record(z.string().max(40), z.union([z.string().max(4000), z.number()])) });
 export const markBody = z.object({
   sessionId: z.string().uuid(),
   stage: z.enum(['first', 'second', 'agreed']),

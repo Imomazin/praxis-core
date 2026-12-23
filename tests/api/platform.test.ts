@@ -21,6 +21,7 @@ describe.skipIf(!safe)('platform (database)', () => {
   let db: typeof import('@/server/db');
   let marketsApi: typeof import('@/server/markets');
   let marking: typeof import('@/server/marking');
+  let exams: typeof import('@/server/exams');
 
   beforeAll(async () => {
     process.env.DATABASE_URL = url;
@@ -36,6 +37,7 @@ describe.skipIf(!safe)('platform (database)', () => {
     db = await import('@/server/db');
     marketsApi = await import('@/server/markets');
     marking = await import('@/server/marking');
+    exams = await import('@/server/exams');
   });
 
   afterAll(async () => {
@@ -357,6 +359,76 @@ describe.skipIf(!safe)('platform (database)', () => {
       for (const x of ['marking.policy', 'mark.first', 'mark.second', 'mark.agreed', 'marks.release']) expect(actions.map((y) => y.action)).toContain(x);
       // The audit log records that marks were entered, not their values.
       expect(JSON.stringify(actions.filter((y) => y.action.startsWith('mark.')))).not.toMatch(/"mark":/);
+    });
+  });
+
+  describe('individual board examination', () => {
+    it('gives each team member their own paper on the team results, keeps keys server-side until release and freezes submissions', async () => {
+      const fac = await newUser('Ines');
+      const a = await newUser('Jon');
+      const b = await newUser('Kai');
+      const inst = await cohorts.createInstitution(fac.actor, { name: 'Exam Institute' });
+      const facActor = inst.actor!;
+      const cohort = await cohorts.createCohort(facActor, { organisationId: inst.id, name: 'Examined cohort' });
+      const asg = await cohorts.createAssignment(facActor, cohort.id, { scenarioKey: 'core-kestrel', difficulty: 'intermediate', mode: 'team', seed: 21 });
+      for (const u of [a, b]) await cohorts.joinCohort(u.actor, { joinCode: cohort.join_code });
+      const aA = (await auth.loadActor(a.actor.userId))!;
+      const bA = (await auth.loadActor(b.actor.userId))!;
+      const [team] = await cohorts.createTeams(facActor, cohort.id, { names: ['Team Exam'] });
+      for (const u of [a, b]) await cohorts.assignTeam(facActor, cohort.id, { userId: u.actor.userId, teamId: (team as { id: string }).id });
+      const run = await runs.createRun(aA, { assignmentId: asg.id });
+      // No examination until the policy enables it.
+      await expect(exams.getExam(aA, run.id)).rejects.toMatchObject({ status: 404 });
+      await marking.setMarkingPolicy(facActor, asg.id, { secondMarking: false, threshold: 10, exam: true });
+      await expect(exams.getExam(aA, run.id)).rejects.toMatchObject({ status: 409 });
+      for (let p = 1; ; p++) {
+        const g = await runs.getRun(aA, run.id);
+        if (g.run.status !== 'active') break;
+        await runs.submitPeriod(aA, run.id, { period: p, decisions: g.draft, register: [], idempotencyKey: `x-${p}` });
+      }
+      // Facilitators mark; they do not sit the paper.
+      await expect(exams.getExam(facActor, run.id)).rejects.toMatchObject({ status: 404 });
+      const ea = await exams.getExam(aA, run.id);
+      const eb = await exams.getExam(bA, run.id);
+      expect(ea.questions).toHaveLength(8);
+      expect(JSON.stringify(ea)).not.toMatch(/"keys"|"answer"|"tolerance"|"explanation"/);
+      expect(ea.review).toBeNull();
+      expect(JSON.stringify(eb.questions)).not.toEqual(JSON.stringify(ea.questions));
+      // Resuming returns the same paper.
+      expect((await exams.getExam(aA, run.id)).questions).toEqual(ea.questions);
+      // Answers are validated against the paper.
+      const choice = ea.questions.find((qq) => qq.kind === 'choice');
+      if (choice) await expect(exams.saveExamAnswers(aA, run.id, { [choice.id]: 'not-an-option' })).rejects.toMatchObject({ status: 400 });
+      const written = ea.questions.filter((qq) => qq.kind === 'written');
+      const answers: Record<string, string | number> = Object.fromEntries(written.map((w) => [w.id, `My answer to ${w.id}.`]));
+      await exams.saveExamAnswers(aA, run.id, answers);
+      expect((await exams.getExam(aA, run.id)).answers).toMatchObject(answers);
+      // Keys are stored server-side and papers cannot be swapped.
+      await expect(db.q("update exam_attempts set keys = '{}'::jsonb")).rejects.toThrow(/fixed/);
+      await exams.submitExam(aA, run.id, answers);
+      await expect(exams.saveExamAnswers(aA, run.id, answers)).rejects.toMatchObject({ status: 409 });
+      await expect(db.q("update exam_attempts set answers = '{}'::jsonb where submitted_at is not null")).rejects.toThrow(/immutable/);
+      // Markers see the evidence; the score is a suggestion and the participant cannot see it before release.
+      const sheet = await marking.markingSheet(facActor, asg.id);
+      const ev = sheet.rows[0].exams;
+      expect(ev).toHaveLength(2);
+      const mine = ev.find((e) => e.participant === 'Jon')!;
+      expect(mine.objectiveScore).toBe(0);
+      expect(mine.written.map((w) => w.answer)).toEqual(written.map((w) => `My answer to ${w.id}.`));
+      expect(ev.find((e) => e.participant === 'Kai')!.written.every((w) => w.answer === null)).toBe(true);
+      expect(JSON.stringify(await exams.getExam(aA, run.id))).not.toMatch(/objective|"score"/);
+      await expect(marking.setMarkingPolicy(facActor, asg.id, { secondMarking: false, threshold: 10, exam: false })).rejects.toMatchObject({ status: 409 });
+      // After release: the participant sees the worked keys; unopened papers are closed.
+      await marking.recordMark(facActor, asg.id, { sessionId: run.id, stage: 'first', mark: 61 });
+      await marking.recordMark(facActor, asg.id, { sessionId: run.id, stage: 'agreed', mark: 61, feedback: 'Defend with figures.' });
+      await marking.releaseMarks(facActor, asg.id);
+      const after = await exams.getExam(aA, run.id);
+      expect(after.review).toMatchObject({ score: 0, objective: 6 });
+      expect(after.review!.items.filter((i) => i.correct === null)).toHaveLength(2);
+      expect((await exams.getExam(bA, run.id)).review).toBeNull();
+      const actions = await db.q<{ action: string; detail: unknown }>("select action, detail from audit_log where organisation_id = $1 and action like 'exam.%'", [inst.id]);
+      expect(actions.map((x) => x.action).sort()).toEqual(['exam.start', 'exam.start', 'exam.submit']);
+      expect(JSON.stringify(actions)).not.toMatch(/score/);
     });
   });
 

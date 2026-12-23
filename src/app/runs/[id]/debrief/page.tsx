@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { debrief } from '@/server/runs';
+import { examAvailable } from '@/server/exams';
 import { HttpError } from '@/server/errors';
 import { dateTime } from '@/lib/format';
 import { load, pageActor } from '@/server/pages';
@@ -47,9 +48,22 @@ export default async function DebriefPage({ params }: { params: Promise<{ id: st
     ) : (
       <ServerDebrief data={JSON.parse(JSON.stringify(data)) as DebriefData} />
     );
+  const participant = data.access === 'owner' || data.access === 'team';
+  const exam = participant && (data.lab === 'core' || data.lab === 'capstone') ? await examAvailable(data.run.assignmentId ?? null) : false;
   return (
     <>
       {data.officialMark ? <OfficialMark mark={data.officialMark} /> : null}
+      {exam ? (
+        <div className="wrap" style={{ paddingTop: 24 }}>
+          <section className="panel row-between" aria-labelledby="exam-link-h">
+            <div className="stack" style={{ gap: 4 }}>
+              <h2 id="exam-link-h" style={{ fontSize: 18, margin: 0 }}>Board examination</h2>
+              <p className="small" style={{ margin: 0 }}>Your course includes an individual examination on these results. Your answers go to your markers.</p>
+            </div>
+            <Link className="btn btn-primary" href={`/runs/${id}/exam`}>Open the examination</Link>
+          </section>
+        </div>
+      ) : null}
       {body}
     </>
   );

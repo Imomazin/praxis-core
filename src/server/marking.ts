@@ -20,10 +20,13 @@ import { one, q, tx } from './db';
 import { badRequest, conflict, notFound } from './errors';
 import { audit } from './audit';
 import { hasOrgRole, type Actor } from './auth';
+import { examEvidence } from './exams';
 
 export interface MarkingPolicy {
   secondMarking: boolean;
   threshold: number;
+  /** Individual board examination on each participant's results (G-08). Absent means off. */
+  exam?: boolean;
 }
 export type MarkStage = 'first' | 'second' | 'agreed';
 
@@ -89,7 +92,7 @@ function viewMarks(rows: MarkRow[], policy: MarkingPolicy, viewerId: string | nu
 }
 
 export async function markingSheet(actor: Actor, assignmentId: string) {
-  const { a, runs, marks } = await tx(async (c) => {
+  const { a, runs, marks, exams } = await tx(async (c) => {
     const a = await assignmentFor(actor, assignmentId, c);
     const runs = await q<{ id: string; status: string; current_period: number; total_periods: number; participant: string; suggested: string | null }>(
     `select s.id, s.status, s.current_period, s.total_periods,
@@ -104,7 +107,8 @@ export async function markingSheet(actor: Actor, assignmentId: string) {
        from assessment_marks m left join users u on u.id = m.marker_id where m.assignment_id = $1`,
       [a.id], c,
     );
-    return { a, runs, marks };
+    const exams = a.marking.exam ? await examEvidence(a.id, c) : [];
+    return { a, runs, marks, exams };
   });
   // Finished runs should have suggested scores even if learners have never opened their debrief.
   // Bound work per request; the next refresh handles remaining uncached runs.
@@ -134,6 +138,7 @@ export async function markingSheet(actor: Actor, assignmentId: string) {
       suggested: num(r.suggested),
       ...visible,
       canSecondMark: a.marking.secondMarking && firstMarkerId !== actor.userId,
+      exams: exams.filter((e) => e.sessionId === r.id),
     };
   });
   const ready = rows.filter((r) => r.agreed).length;
@@ -154,7 +159,8 @@ export async function setMarkingPolicy(actor: Actor, assignmentId: string, input
     if (!isApprover(actor, a.organisation_id)) throw notFound('Assignment not found.');
     if (a.marks_released_at) throw conflict('Marks for this assignment have been released; the policy can no longer change.');
     if (await one('select 1 from assessment_marks where assignment_id = $1 limit 1', [a.id], c)) throw conflict('Marking policy is locked after the first mark is recorded.');
-    await c.query('update assignments set marking = $2 where id = $1', [a.id, JSON.stringify(input)]);
+    if (a.marking.exam && !input.exam && (await one('select 1 from exam_attempts where assignment_id = $1 limit 1', [a.id], c))) throw conflict('Participants have already opened the board examination, so it cannot be switched off.');
+    await c.query('update assignments set marking = $2 where id = $1', [a.id, JSON.stringify({ ...input, exam: Boolean(input.exam) })]);
     await audit({ organisationId: a.organisation_id, actorUserId: actor.userId, action: 'marking.policy', entityType: 'assignment', entityId: a.id, detail: { ...input } }, c);
     return { ok: true };
   });

@@ -22,6 +22,7 @@ export interface MarkingRow {
   needsRationale: boolean;
   stage: 'awaiting-first' | 'awaiting-second' | 'awaiting-agreement' | 'agreed';
   canSecondMark: boolean;
+  exams?: { participant: string; submittedAt: string | null; objectiveScore: number | null; written: { id: string; prompt: string; answer: string | null }[] }[];
 }
 
 function useAction() {
@@ -48,8 +49,9 @@ function useAction() {
   return { busy, run, note };
 }
 
-export function MarkingPolicyForm({ assignmentId, policy, locked }: { assignmentId: string; policy: { secondMarking: boolean; threshold: number }; locked: boolean }) {
+export function MarkingPolicyForm({ assignmentId, policy, locked }: { assignmentId: string; policy: { secondMarking: boolean; threshold: number; exam?: boolean }; locked: boolean }) {
   const [second, setSecond] = useState(policy.secondMarking);
+  const [exam, setExam] = useState(Boolean(policy.exam));
   const [threshold, setThreshold] = useState(String(policy.threshold));
   const { busy, run, note } = useAction();
   return (
@@ -58,7 +60,7 @@ export function MarkingPolicyForm({ assignmentId, policy, locked }: { assignment
       onSubmit={(e) => {
         e.preventDefault();
         run(async () => {
-          await api(`/api/assignments/${assignmentId}/marking`, { method: 'PUT', json: { secondMarking: second, threshold: Number(threshold) } });
+          await api(`/api/assignments/${assignmentId}/marking`, { method: 'PUT', json: { secondMarking: second, threshold: Number(threshold), exam } });
           return 'Marking policy saved.';
         });
       }}
@@ -68,6 +70,10 @@ export function MarkingPolicyForm({ assignmentId, policy, locked }: { assignment
         <label className="check" style={{ alignItems: 'flex-start' }}>
           <input type="checkbox" checked={second} onChange={(e) => setSecond(e.target.checked)} />
           <span>Independent second marking (blind: neither marker sees the other&rsquo;s mark until both are in)</span>
+        </label>
+        <label className="check" style={{ alignItems: 'flex-start' }}>
+          <input type="checkbox" checked={exam} onChange={(e) => setExam(e.target.checked)} />
+          <span>Individual board examination: once the run ends, each participant answers their own paper on the run&rsquo;s results (six questions computed from their accounts, two written board-defence questions)</span>
         </label>
         <div className="field" style={{ maxWidth: 320 }}>
           <label htmlFor="mk-threshold">Moderation threshold (marks)</label>

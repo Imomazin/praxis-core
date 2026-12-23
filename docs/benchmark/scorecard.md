@@ -5,7 +5,7 @@
 - A dimension reaches 100% only when its acceptance criteria are fully met. Those criteria are the S1 and S2 rows of `gap-register.md` that map to the dimension.
 - Integrity gates are reported separately and are never averaged away.
 
-**Assessed:** 23 December 2026, branch `claude/charming-bohr-w9cb67`, after the finance increment.
+**Assessed:** 23 December 2026, branch `claude/charming-bohr-w9cb67`, after the finance and board-examination increments.
 
 ## Integrity gates (pass or fail; any fail blocks release whatever the score)
 
@@ -23,12 +23,12 @@
 | --- | --- | --- | --- |
 | Simulation engine realism | 20% | 55% | **Demonstrated:** seeded deterministic engines with logit demand, competitor archetypes, suppliers, workforce delays, events, difficulty that changes mechanics, Monte Carlo previews, replay. **Missing:** international mechanics (G-06), debt maturities (G-05), bot teams (G-14), customer cohorts (G-07). |
 | Cross-functional business depth | 15% | 50% | **Demonstrated:** a double-entry ledger with three statements; ROIC, economic profit, covenants and variance (new); commercial, operations, supply, people and innovation decisions; a project portfolio in the capstone. **Missing:** FX and tax, budgets, sector-specific scenarios (G-13). |
-| Academic assessment and assurance of learning | 15% | 40% | **Demonstrated:** suggested rubric scores kept separate from marks; first, blind second and agreed marks with rationale; administrator release. **Missing:** configurable rubrics tied to learning outcomes (G-09), individual results-based examination (G-08), contribution portfolio (G-10). |
+| Academic assessment and assurance of learning | 15% | 50% | **Demonstrated:** suggested rubric scores kept separate from marks; first, blind second and agreed marks with rationale; administrator release; an individual board examination with papers built from each participant's own accounts (G-08). **Missing:** configurable rubrics tied to learning outcomes (G-09), contribution portfolio and individual marks within teams (G-10). |
 | Gameplay, visual quality and interaction | 15% | 45% | **Demonstrated:** a command centre with six rooms, an outcome reveal, an enterprise schematic, data-driven charts with table views, mobile and light/dark themes. **Missing:** factory, supply-network and market-map visuals (G-18). |
 | Competitive and collaborative simulation | 10% | 55% | **Demonstrated:** a shared market with order-independent clearing, five executive roles with server-enforced rights, facilitator round close. **Missing:** bot teams, approvals and negotiation, cross-institution competition. |
 | Lecturer experience | 10% | 45% | **Demonstrated:** cohorts, join codes, teams, roles, assignments, event injection, live monitor, CSV export, marking. **Missing:** full teaching materials (G-17), intervention alerts (G-21), scenario builder (G-12). |
 | Strategic intelligence and debriefing | 10% | 55% | **Demonstrated:** decision register, previews, counterfactual branches, luck analysis, intelligence inbox with reliability grades, debriefs. **Missing:** expected-versus-realised Studio (G-19), causal pathway graph (G-20), AI coach (G-11). |
 | Institutional readiness | 5% | 30% | **Demonstrated:** production deployed with readiness gating, migrations ledger, audit log, staff appointment. **Missing:** LTI (G-16), SSO, password reset (G-24), load test (G-25). |
-| **Weighted total** | 100% | **48.5%** | Not a release score. Integrity gates above are reported separately. |
+| **Weighted total** | 100% | **50.0%** | Not a release score. Integrity gates above are reported separately. |
 
 **Comparison with competitors.** No numerical score is given to any competitor, because none was observed hands-on. The benchmark report records documented capabilities only.

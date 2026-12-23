@@ -77,6 +77,7 @@ export default async function MarkingPage({ params }: { params: Promise<{ id: st
                       </>
                     ) : null}
                   </p>
+                  {s.assignment.policy.exam ? <ExamEvidence exams={(r as MarkingRow).exams ?? []} finished={r.finished} /> : null}
                 </div>
                 <MarkRowForm key={`${r.sessionId}-${r.stage}`} assignmentId={s.assignment.id} row={r as MarkingRow} released={released} secondMarking={s.assignment.policy.secondMarking} threshold={s.assignment.policy.threshold} />
               </li>
@@ -86,6 +87,37 @@ export default async function MarkingPage({ params }: { params: Promise<{ id: st
           <p className="empty">No runs yet.</p>
         )}
       </section>
+    </div>
+  );
+}
+
+function ExamEvidence({ exams, finished }: { exams: NonNullable<MarkingRow['exams']>; finished: boolean }) {
+  if (!finished) return null;
+  if (!exams.length) return <p className="small"><span className="muted">Board examination:</span> not opened yet.</p>;
+  return (
+    <div className="stack" style={{ gap: 6 }}>
+      <p className="small muted" style={{ margin: 0 }}>Board examination (objective score is a suggestion, not a mark)</p>
+      <ul className="list-plain stack" style={{ gap: 6, margin: 0 }}>
+        {exams.map((e) => (
+          <li key={e.participant}>
+            <details>
+              <summary className="small">
+                {e.participant}: {e.submittedAt ? `submitted ${dateTime(e.submittedAt)} · objective ${e.objectiveScore ?? '—'}%` : 'started, not submitted'}
+              </summary>
+              {e.submittedAt ? (
+                <div className="stack" style={{ gap: 8, paddingTop: 8 }}>
+                  {e.written.map((w) => (
+                    <div key={w.id}>
+                      <p className="tiny muted" style={{ margin: 0 }}>{w.prompt}</p>
+                      <p className="small" style={{ whiteSpace: 'pre-wrap', margin: 0 }}>{w.answer || '(no answer)'}</p>
+                    </div>
+                  ))}
+                </div>
+              ) : null}
+            </details>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

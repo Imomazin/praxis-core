@@ -1,21 +1,21 @@
 {
   "base": "http://localhost:3101",
-  "startedAt": "2026-12-23T13:24:38.419Z",
+  "startedAt": "2026-12-23T15:22:48.521Z",
   "steps": [
     {
       "name": "facilitator sets an assignment; participant plays it to the end",
       "ok": true,
-      "ms": 6774
+      "ms": 7372
     },
     {
       "name": "facilitator records first and agreed marks on the marking page",
       "ok": true,
-      "ms": 1522
+      "ms": 1703
     },
     {
       "name": "administrator releases; the participant sees the mark and feedback only",
       "ok": true,
-      "ms": 1488
+      "ms": 1619
     }
   ],
   "axe": [
@@ -34,5 +34,5 @@
   ],
   "consoleErrors": [],
   "failures": [],
-  "finishedAt": "2026-12-23T13:24:48.330Z"
+  "finishedAt": "2026-12-23T15:22:59.353Z"
 }
