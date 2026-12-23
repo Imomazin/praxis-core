@@ -21,6 +21,7 @@ import { ApiError } from '@/workspace/api';
 import { LineChart } from '@/components/charts';
 import { money, pct, signed, DIFFICULTY_LABEL } from '@/lib/format';
 import { EnterpriseSchematic } from './EnterpriseSchematic';
+import { FinanceRoom } from './FinanceRoom';
 import { EXEC_ROLES, mergeSections, sectionOwners } from '@/engine/roles';
 
 const SECTION_LABEL: Record<string, string> = {
@@ -321,7 +322,7 @@ export function CommandCentre({ initial, adapter }: { initial: CapstoneWorkspace
             { id: 'functions', label: 'Functions' },
             { id: 'intel', label: 'Intelligence', count: inbox.length || undefined },
             { id: 'campaign', label: 'Campaign' },
-            { id: 'accounts', label: 'Accounts' },
+            { id: 'accounts', label: 'Finance office' },
           ]}
         />
 
@@ -584,7 +585,7 @@ export function CommandCentre({ initial, adapter }: { initial: CapstoneWorkspace
         ) : null}
 
         {room === 'accounts' ? (
-          <section className="panel">{last ? <StatementsView s={last.statements} cur={cur} label={last.label} /> : <p className="small muted">The first statements appear after quarter 1.</p>}</section>
+          <FinanceRoom ent={ent} history={H} initiatives={config.initiatives} />
         ) : null}
 
         {preview && canDecide ? <PreviewPanel pv={preview.p} stale={preview.stale} cur={cur} qLabel={qLabel} config={config} onClose={() => setPreview(null)} /> : null}

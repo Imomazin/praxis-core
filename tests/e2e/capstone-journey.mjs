@@ -116,7 +116,7 @@ await step('boardroom: commit posture and propose initiatives', async () => {
 });
 
 await step('every room renders and passes axe', async () => {
-  for (const [tab, file] of [['Situation', '04-situation'], ['Functions', '05-functions'], ['Intelligence', '06-intelligence'], ['Campaign', '07-campaign'], ['Accounts', '08-accounts']]) {
+  for (const [tab, file] of [['Situation', '04-situation'], ['Functions', '05-functions'], ['Intelligence', '06-intelligence'], ['Campaign', '07-campaign'], ['Finance office', '08-finance']]) {
     await page.getByRole('tab', { name: new RegExp(`^${tab}`) }).click();
     await shot(page, file, tab !== 'Situation');
     await axe(page, tab.toLowerCase());
@@ -147,6 +147,22 @@ await step('commission an audit and see the finding next quarter', async () => {
   await page.getByText(/Independent audit:/).first().waitFor();
   await shot(page, '10-finding', true);
   await checkLeaks(page, 'after-q2');
+});
+
+await step('finance room: returns, covenants, variance and a business case from the ledger', async () => {
+  await page.getByRole('tab', { name: /^Finance office/ }).click();
+  await page.getByRole('heading', { name: 'Value creation' }).waitFor();
+  await page.getByRole('heading', { name: /^Variance: Q\d \d{4} against Q\d \d{4}/ }).waitFor();
+  await page.getByRole('heading', { name: 'Covenants and liquidity' }).waitFor();
+  // The business case responds to the learner's own forecast.
+  const npvBefore = await page.locator('.fin-results dd').first().textContent();
+  for (const q of [3, 4, 5, 6, 7, 8]) await page.getByRole('spinbutton', { name: `Q${q}`, exact: true }).fill('60000');
+  await page.waitForFunction((b) => document.querySelector('.fin-results dd')?.textContent !== b, npvBefore);
+  const irrText = await page.locator('.fin-results dd').nth(1).textContent();
+  if (!/%$/.test(irrText.trim())) throw new Error(`IRR not computed: ${irrText}`);
+  await shot(page, '08b-finance-q2', true);
+  await axe(page, 'finance');
+  await checkLeaks(page, 'finance');
 });
 
 await step('preview the next quarter on the information set', async () => {

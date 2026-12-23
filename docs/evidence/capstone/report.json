@@ -1,66 +1,71 @@
 {
   "base": "http://localhost:3101",
-  "startedAt": "2026-12-23T13:09:20.224Z",
+  "startedAt": "2026-12-23T13:28:59.280Z",
   "steps": [
     {
       "name": "homepage (command identity)",
       "ok": true,
-      "ms": 1633
+      "ms": 1499
     },
     {
       "name": "capstone scenario page requires an account (no browser demo)",
       "ok": true,
-      "ms": 1604
+      "ms": 1646
     },
     {
       "name": "register and start the campaign",
       "ok": true,
-      "ms": 2965
+      "ms": 1907
     },
     {
       "name": "boardroom: commit posture and propose initiatives",
       "ok": true,
-      "ms": 1045
+      "ms": 1119
     },
     {
       "name": "every room renders and passes axe",
       "ok": true,
-      "ms": 1902
+      "ms": 2431
     },
     {
       "name": "quarter 1 outcome reveal",
       "ok": true,
-      "ms": 928
+      "ms": 795
     },
     {
       "name": "commission an audit and see the finding next quarter",
       "ok": true,
-      "ms": 1400
+      "ms": 1561
+    },
+    {
+      "name": "finance room: returns, covenants, variance and a business case from the ledger",
+      "ok": true,
+      "ms": 1776
     },
     {
       "name": "preview the next quarter on the information set",
       "ok": true,
-      "ms": 1025
+      "ms": 1756
     },
     {
       "name": "play to the end of the campaign",
       "ok": true,
-      "ms": 1486
+      "ms": 1618
     },
     {
       "name": "debrief reveals programmes, intelligence and the board",
       "ok": true,
-      "ms": 1562
+      "ms": 1793
     },
     {
       "name": "debrief branch: change quarter 1 board decisions and replay",
       "ok": true,
-      "ms": 981
+      "ms": 1417
     },
     {
       "name": "mobile layout (390px) has no horizontal overflow",
       "ok": true,
-      "ms": 2397
+      "ms": 2640
     }
   ],
   "axe": [
@@ -89,11 +94,15 @@
       "violations": []
     },
     {
-      "page": "accounts",
+      "page": "finance office",
       "violations": []
     },
     {
       "page": "reveal",
+      "violations": []
+    },
+    {
+      "page": "finance",
       "violations": []
     },
     {
@@ -112,6 +121,6 @@
   "consoleErrors": [],
   "failures": [],
   "leaks": [],
-  "runUrl": "http://localhost:3101/runs/ce1def42-9fa3-4f99-95a1-edaed553a46e",
-  "finishedAt": "2026-12-23T13:09:39.667Z"
+  "runUrl": "http://localhost:3101/runs/c1ce79fa-5fa6-4210-88ae-2a6b9d062e5b",
+  "finishedAt": "2026-12-23T13:29:21.442Z"
 }

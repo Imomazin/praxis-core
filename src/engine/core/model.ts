@@ -440,6 +440,9 @@ export interface StepOptions {
 /** Event kinds whose effects are market-wide (they fire identically for every team on the market seed). */
 const MARKET_WIDE_KINDS = new Set(['scheduled', 'probabilistic']);
 
+export { capitalChargeRate, DEFAULT_CAPITAL_CHARGE_PER_QUARTER } from '../finance/rates';
+import { capitalChargeRate } from '../finance/rates';
+
 export function stepCore(config: CoreConfig, prev: CoreState, rawDecisions: CoreDecisions, opts: StepOptions = {}): CoreState {
   if (prev.status !== 'active') throw new Error(`Simulation is ${prev.status}; no further periods can be run.`);
   const s = cloneState(prev);
@@ -1596,7 +1599,7 @@ export function stepCore(config: CoreConfig, prev: CoreState, rawDecisions: Core
     innovationProgress: s.innovation.productReady ? 1 : Math.min(1, s.innovation.explorationStock / inn.explorationThreshold),
     capability,
     sustainability: s.sustainability,
-    economicProfit: nopat - capitalEmployed * 0.025,
+    economicProfit: nopat - capitalEmployed * capitalChargeRate(config),
   };
 
   const market: PeriodRecord['market'] = mkt

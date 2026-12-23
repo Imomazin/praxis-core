@@ -1,36 +1,36 @@
 {
   "base": "http://localhost:3101",
-  "startedAt": "2026-12-23T13:14:29.508Z",
+  "startedAt": "2026-12-23T13:23:42.651Z",
   "steps": [
     {
       "name": "facilitator sets up a shared-market assignment with two teams",
       "ok": true,
-      "ms": 2848
+      "ms": 2585
     },
     {
       "name": "two participants join and are placed in teams",
       "ok": true,
-      "ms": 3981
+      "ms": 3996
     },
     {
       "name": "both teams start; the command centre shows the shared market",
       "ok": true,
-      "ms": 5402
+      "ms": 5314
     },
     {
       "name": "Aurora commits quarter 1 and waits for Borealis",
       "ok": true,
-      "ms": 492
+      "ms": 474
     },
     {
       "name": "Borealis commits; the round clears for both without a reload",
       "ok": true,
-      "ms": 5572
+      "ms": 5573
     },
     {
       "name": "quarter 2: facilitator closes the round for a team that has not committed",
       "ok": true,
-      "ms": 6043
+      "ms": 6008
     }
   ],
   "axe": [
@@ -54,5 +54,5 @@
   "consoleErrors": [],
   "failures": [],
   "leaks": [],
-  "finishedAt": "2026-12-23T13:14:53.975Z"
+  "finishedAt": "2026-12-23T13:24:06.728Z"
 }

@@ -1,6 +1,6 @@
 # Competitive benchmark
 
-No external market research was carried out for this release, and no competitor product was inspected or copied. This page records the criteria PRAXIS is designed against. A comparison against named products must use public information only and be verified before it is published or relied on.
+Superseded on 23 December 2026 by `docs/benchmark/competitive-benchmark-2026-12.md` (public sources, evidence-classed). No competitor product was inspected or copied. This page records the criteria PRAXIS is designed against. A comparison against named products must use public information only and be verified before it is published or relied on.
 
 | Criterion | PRAXIS position (this release) |
 | --- | --- |

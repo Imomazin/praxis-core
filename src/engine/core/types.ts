@@ -199,6 +199,13 @@ export interface CoreConfig {
     taxRate: number;
     maxDebtToEbitda: number;
     adminCostPerQuarter: number;
+    /**
+     * Capital charge per quarter on capital employed, used for economic
+     * profit: the board's required return on capital. Defaults to
+     * DEFAULT_CAPITAL_CHARGE_PER_QUARTER (2.5%, i.e. 10% a year charged
+     * simply). A scenario assumption, not an estimate of any real firm's WACC.
+     */
+    capitalChargePerQuarter?: number;
   };
   /** subscription: base quarterly churn and recurring price unit. */
   subscription?: {

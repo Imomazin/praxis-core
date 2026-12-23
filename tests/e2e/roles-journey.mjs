@@ -144,7 +144,7 @@ await step('finance director: boardroom and other areas are read only; no commit
   await fin.getByText(/Read only: Cam Chief \(chief executive\) decides this area/).waitFor();
   await shot(fin, '03-finance-commercial-locked');
   await axe(fin, 'finance-commercial');
-  await fin.getByRole('tab', { name: 'Finance' }).click();
+  await fin.getByRole('tab', { name: 'Finance', exact: true }).click();
   const div = fin.getByLabel('Dividend');
   if (await div.isDisabled()) throw new Error('Dividend is locked for the finance director');
   await div.fill('20000');
@@ -158,7 +158,7 @@ await step('chief executive sees the dividend arrive, chooses the posture and co
   await ceo.goto(runUrl, { waitUntil: 'networkidle' });
   await ceo.getByText('Your role: Chief executive').waitFor();
   await ceo.getByRole('tab', { name: /^Functions/ }).click();
-  await ceo.getByRole('tab', { name: 'Finance' }).click();
+  await ceo.getByRole('tab', { name: 'Finance', exact: true }).click();
   await ceo.getByText(/Read only: Fen Finance \(finance director\) decides this area/).waitFor();
   await ceo.waitForFunction(() => {
     const el = [...document.querySelectorAll('input')].find((i) => i.labels?.[0]?.textContent?.includes('Dividend'));
@@ -176,7 +176,7 @@ await step('chief executive sees the dividend arrive, chooses the posture and co
 await step("finance director's page shows the results without a reload", async () => {
   current = fin;
   await fin.locator('#reveal-h').waitFor({ timeout: 20000 });
-  await fin.getByRole('tab', { name: /Accounts/ }).click();
+  await fin.getByRole('tab', { name: /^Finance office/ }).click();
   await shot(fin, '06-finance-after-commit');
   await axe(fin, 'finance-after-commit');
 });
