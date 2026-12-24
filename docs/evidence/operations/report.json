@@ -1,0 +1,76 @@
+{
+  "base": "http://localhost:3101",
+  "startedAt": "2026-12-23T15:24:01.263Z",
+  "steps": [
+    {
+      "name": "lab page offers saved runs and the formative lab",
+      "ok": true,
+      "ms": 1756
+    },
+    {
+      "name": "register and start a saved run",
+      "ok": true,
+      "ms": 1862
+    },
+    {
+      "name": "plan week 1: adjust, preview on the server, record reasoning",
+      "ok": true,
+      "ms": 2674
+    },
+    {
+      "name": "commit week 1 and read the network and weekly record",
+      "ok": true,
+      "ms": 870
+    },
+    {
+      "name": "commit every remaining week",
+      "ok": true,
+      "ms": 2398
+    },
+    {
+      "name": "debrief: outcomes, paired worlds, assessment and a branch",
+      "ok": true,
+      "ms": 1354
+    },
+    {
+      "name": "mobile layout (390px) has no horizontal overflow",
+      "ok": true,
+      "ms": 2447
+    }
+  ],
+  "axe": [
+    {
+      "page": "lab",
+      "violations": []
+    },
+    {
+      "page": "decide",
+      "violations": []
+    },
+    {
+      "page": "reasoning",
+      "violations": []
+    },
+    {
+      "page": "network",
+      "violations": []
+    },
+    {
+      "page": "weeks",
+      "violations": []
+    },
+    {
+      "page": "debrief",
+      "violations": []
+    },
+    {
+      "page": "debrief-branch",
+      "violations": []
+    }
+  ],
+  "consoleErrors": [],
+  "failures": [],
+  "leaks": [],
+  "runUrl": "http://localhost:3101/runs/b0445595-e6bd-40b0-9fae-64375b357292",
+  "finishedAt": "2026-12-23T15:24:14.803Z"
+}

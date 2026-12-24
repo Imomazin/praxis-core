@@ -1,0 +1,47 @@
+{
+  "base": "http://localhost:3101",
+  "startedAt": "2026-12-23T15:23:45.242Z",
+  "steps": [
+    {
+      "name": "facilitator creates a team assignment and assigns executive roles",
+      "ok": true,
+      "ms": 8143
+    },
+    {
+      "name": "finance director: boardroom and other areas are read only; no commit button",
+      "ok": true,
+      "ms": 3284
+    },
+    {
+      "name": "chief executive sees the dividend arrive, chooses the posture and commits",
+      "ok": true,
+      "ms": 2948
+    },
+    {
+      "name": "finance director's page shows the results without a reload",
+      "ok": true,
+      "ms": 1272
+    }
+  ],
+  "axe": [
+    {
+      "page": "teach-roles",
+      "violations": []
+    },
+    {
+      "page": "finance-boardroom",
+      "violations": []
+    },
+    {
+      "page": "finance-commercial",
+      "violations": []
+    },
+    {
+      "page": "finance-after-commit",
+      "violations": []
+    }
+  ],
+  "consoleErrors": [],
+  "failures": [],
+  "finishedAt": "2026-12-23T15:24:01.024Z"
+}

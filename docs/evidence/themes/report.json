@@ -1,0 +1,367 @@
+{
+  "base": "http://localhost:3101",
+  "at": "2026-12-23T15:27:05.793Z",
+  "failures": [],
+  "summary": [
+    {
+      "theme": "dark",
+      "width": 390,
+      "path": "/",
+      "violations": []
+    },
+    {
+      "theme": "dark",
+      "width": 390,
+      "path": "/labs/core",
+      "violations": []
+    },
+    {
+      "theme": "dark",
+      "width": 390,
+      "path": "/labs/pi",
+      "violations": []
+    },
+    {
+      "theme": "dark",
+      "width": 390,
+      "path": "/labs/operations",
+      "violations": []
+    },
+    {
+      "theme": "dark",
+      "width": 390,
+      "path": "/scenarios",
+      "violations": []
+    },
+    {
+      "theme": "dark",
+      "width": 390,
+      "path": "/scenarios/core-kestrel",
+      "violations": []
+    },
+    {
+      "theme": "dark",
+      "width": 390,
+      "path": "/scenarios/capstone-kestrel",
+      "violations": []
+    },
+    {
+      "theme": "dark",
+      "width": 390,
+      "path": "/teaching",
+      "violations": []
+    },
+    {
+      "theme": "dark",
+      "width": 390,
+      "path": "/method",
+      "violations": []
+    },
+    {
+      "theme": "dark",
+      "width": 390,
+      "path": "/status",
+      "violations": []
+    },
+    {
+      "theme": "dark",
+      "width": 390,
+      "path": "/privacy",
+      "violations": []
+    },
+    {
+      "theme": "dark",
+      "width": 390,
+      "path": "/sign-in",
+      "violations": []
+    },
+    {
+      "theme": "dark",
+      "width": 390,
+      "path": "/register",
+      "violations": []
+    },
+    {
+      "theme": "dark",
+      "width": 390,
+      "path": "/demo/core-kestrel",
+      "violations": []
+    },
+    {
+      "theme": "dark",
+      "width": 390,
+      "path": "/demo/pi-northbridge",
+      "violations": []
+    },
+    {
+      "theme": "dark",
+      "width": 1440,
+      "path": "/",
+      "violations": []
+    },
+    {
+      "theme": "dark",
+      "width": 1440,
+      "path": "/labs/core",
+      "violations": []
+    },
+    {
+      "theme": "dark",
+      "width": 1440,
+      "path": "/labs/pi",
+      "violations": []
+    },
+    {
+      "theme": "dark",
+      "width": 1440,
+      "path": "/labs/operations",
+      "violations": []
+    },
+    {
+      "theme": "dark",
+      "width": 1440,
+      "path": "/scenarios",
+      "violations": []
+    },
+    {
+      "theme": "dark",
+      "width": 1440,
+      "path": "/scenarios/core-kestrel",
+      "violations": []
+    },
+    {
+      "theme": "dark",
+      "width": 1440,
+      "path": "/scenarios/capstone-kestrel",
+      "violations": []
+    },
+    {
+      "theme": "dark",
+      "width": 1440,
+      "path": "/teaching",
+      "violations": []
+    },
+    {
+      "theme": "dark",
+      "width": 1440,
+      "path": "/method",
+      "violations": []
+    },
+    {
+      "theme": "dark",
+      "width": 1440,
+      "path": "/status",
+      "violations": []
+    },
+    {
+      "theme": "dark",
+      "width": 1440,
+      "path": "/privacy",
+      "violations": []
+    },
+    {
+      "theme": "dark",
+      "width": 1440,
+      "path": "/sign-in",
+      "violations": []
+    },
+    {
+      "theme": "dark",
+      "width": 1440,
+      "path": "/register",
+      "violations": []
+    },
+    {
+      "theme": "dark",
+      "width": 1440,
+      "path": "/demo/core-kestrel",
+      "violations": []
+    },
+    {
+      "theme": "dark",
+      "width": 1440,
+      "path": "/demo/pi-northbridge",
+      "violations": []
+    },
+    {
+      "theme": "light",
+      "width": 390,
+      "path": "/",
+      "violations": []
+    },
+    {
+      "theme": "light",
+      "width": 390,
+      "path": "/labs/core",
+      "violations": []
+    },
+    {
+      "theme": "light",
+      "width": 390,
+      "path": "/labs/pi",
+      "violations": []
+    },
+    {
+      "theme": "light",
+      "width": 390,
+      "path": "/labs/operations",
+      "violations": []
+    },
+    {
+      "theme": "light",
+      "width": 390,
+      "path": "/scenarios",
+      "violations": []
+    },
+    {
+      "theme": "light",
+      "width": 390,
+      "path": "/scenarios/core-kestrel",
+      "violations": []
+    },
+    {
+      "theme": "light",
+      "width": 390,
+      "path": "/scenarios/capstone-kestrel",
+      "violations": []
+    },
+    {
+      "theme": "light",
+      "width": 390,
+      "path": "/teaching",
+      "violations": []
+    },
+    {
+      "theme": "light",
+      "width": 390,
+      "path": "/method",
+      "violations": []
+    },
+    {
+      "theme": "light",
+      "width": 390,
+      "path": "/status",
+      "violations": []
+    },
+    {
+      "theme": "light",
+      "width": 390,
+      "path": "/privacy",
+      "violations": []
+    },
+    {
+      "theme": "light",
+      "width": 390,
+      "path": "/sign-in",
+      "violations": []
+    },
+    {
+      "theme": "light",
+      "width": 390,
+      "path": "/register",
+      "violations": []
+    },
+    {
+      "theme": "light",
+      "width": 390,
+      "path": "/demo/core-kestrel",
+      "violations": []
+    },
+    {
+      "theme": "light",
+      "width": 390,
+      "path": "/demo/pi-northbridge",
+      "violations": []
+    },
+    {
+      "theme": "light",
+      "width": 1440,
+      "path": "/",
+      "violations": []
+    },
+    {
+      "theme": "light",
+      "width": 1440,
+      "path": "/labs/core",
+      "violations": []
+    },
+    {
+      "theme": "light",
+      "width": 1440,
+      "path": "/labs/pi",
+      "violations": []
+    },
+    {
+      "theme": "light",
+      "width": 1440,
+      "path": "/labs/operations",
+      "violations": []
+    },
+    {
+      "theme": "light",
+      "width": 1440,
+      "path": "/scenarios",
+      "violations": []
+    },
+    {
+      "theme": "light",
+      "width": 1440,
+      "path": "/scenarios/core-kestrel",
+      "violations": []
+    },
+    {
+      "theme": "light",
+      "width": 1440,
+      "path": "/scenarios/capstone-kestrel",
+      "violations": []
+    },
+    {
+      "theme": "light",
+      "width": 1440,
+      "path": "/teaching",
+      "violations": []
+    },
+    {
+      "theme": "light",
+      "width": 1440,
+      "path": "/method",
+      "violations": []
+    },
+    {
+      "theme": "light",
+      "width": 1440,
+      "path": "/status",
+      "violations": []
+    },
+    {
+      "theme": "light",
+      "width": 1440,
+      "path": "/privacy",
+      "violations": []
+    },
+    {
+      "theme": "light",
+      "width": 1440,
+      "path": "/sign-in",
+      "violations": []
+    },
+    {
+      "theme": "light",
+      "width": 1440,
+      "path": "/register",
+      "violations": []
+    },
+    {
+      "theme": "light",
+      "width": 1440,
+      "path": "/demo/core-kestrel",
+      "violations": []
+    },
+    {
+      "theme": "light",
+      "width": 1440,
+      "path": "/demo/pi-northbridge",
+      "violations": []
+    }
+  ]
+}

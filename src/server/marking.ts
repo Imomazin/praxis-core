@@ -1,0 +1,240 @@
+/**
+ * Marking, second marking, moderation and release.
+ *
+ * - The simulation's score is a suggestion only. A mark exists only when a
+ *   marker records one, and a participant sees it only after an organisation
+ *   administrator releases the assignment's marks (the academic approval step).
+ * - First mark: any facilitator or administrator of the organisation.
+ * - Second mark (when the assignment's policy requires it): a different
+ *   person from the first marker, recorded blind: until both marks exist,
+ *   each marker sees only their own.
+ * - Agreed mark: needs the first mark (and the second, under the policy). If
+ *   first and second differ by more than the policy threshold, the agreed mark
+ *   needs a written rationale.
+ * - Marks are never edited (database trigger). A revised agreed mark is a new
+ *   row; the latest counts. Nothing can be marked after release.
+ * - There are no automatic flags or allegations of any kind.
+ */
+import 'server-only';
+import { one, q, tx } from './db';
+import { badRequest, conflict, notFound } from './errors';
+import { audit } from './audit';
+import { hasOrgRole, type Actor } from './auth';
+import { examEvidence } from './exams';
+
+export interface MarkingPolicy {
+  secondMarking: boolean;
+  threshold: number;
+  /** Individual board examination on each participant's results (G-08). Absent means off. */
+  exam?: boolean;
+}
+export type MarkStage = 'first' | 'second' | 'agreed';
+
+interface AssignmentRow {
+  id: string;
+  organisation_id: string;
+  cohort_id: string;
+  title: string;
+  mode: string;
+  marking: MarkingPolicy;
+  marks_released_at: string | null;
+}
+interface MarkRow {
+  id: string;
+  session_id: string;
+  stage: MarkStage;
+  marker_id: string | null;
+  marker_name: string | null;
+  mark: string;
+  feedback: string | null;
+  note: string | null;
+  suggested: string | null;
+  created_at: string;
+}
+
+const isMarker = (actor: Actor, orgId: string) => hasOrgRole(actor, orgId, ['facilitator', 'admin']);
+const isApprover = (actor: Actor, orgId: string) => hasOrgRole(actor, orgId, ['admin']);
+
+async function assignmentFor(actor: Actor, assignmentId: string, db?: Parameters<typeof one>[2]) {
+  if (!/^[0-9a-f-]{36}$/i.test(assignmentId)) throw notFound('Assignment not found.');
+  const a = await one<AssignmentRow>(`select id, organisation_id, cohort_id, title, mode, marking, marks_released_at from assignments where id = $1${db ? ' for update' : ''}`, [assignmentId], db);
+  if (!a || !isMarker(actor, a.organisation_id)) throw notFound('Assignment not found.');
+  if (await one("select 1 from cohort_members where cohort_id = $1 and user_id = $2 and role = 'participant'", [a.cohort_id, actor.userId], db)) throw notFound('Assignment not found.');
+  return a;
+}
+
+const num = (v: string | null) => (v === null ? null : Number(v));
+
+/** The latest mark per stage for one run, as a given viewer may see it. */
+function viewMarks(rows: MarkRow[], policy: MarkingPolicy, viewerId: string | null) {
+  const latest = (stage: MarkStage) => rows.filter((r) => r.stage === stage).sort((a, b) => a.created_at.localeCompare(b.created_at)).at(-1) ?? null;
+  const first = latest('first');
+  const second = latest('second');
+  const agreed = latest('agreed');
+  // Blind second marking: until both marks exist, a marker sees only their own.
+  const bothIn = Boolean(first && (second || !policy.secondMarking));
+  const show = (m: MarkRow | null) =>
+    m && (bothIn || viewerId === null || m.marker_id === viewerId)
+      ? { mark: Number(m.mark), by: m.marker_name ?? 'Former marker', yours: m.marker_id === viewerId, note: m.note, at: m.created_at }
+      : m
+        ? { hidden: true as const, yours: false }
+        : null;
+  const gap = first && second ? Math.abs(Number(first.mark) - Number(second.mark)) : null;
+  return {
+    first: show(first),
+    second: policy.secondMarking ? show(second) : null,
+    agreed: agreed ? { mark: Number(agreed.mark), by: agreed.marker_name ?? 'Former marker', feedback: agreed.feedback, note: agreed.note, at: agreed.created_at } : null,
+    gap: bothIn ? gap : null,
+    needsRationale: bothIn && gap !== null && gap > policy.threshold,
+    firstMarkerId: first?.marker_id ?? null,
+    stage: agreed ? 'agreed' : !first ? 'awaiting-first' : policy.secondMarking && !second ? 'awaiting-second' : 'awaiting-agreement',
+  } as const;
+}
+
+export async function markingSheet(actor: Actor, assignmentId: string) {
+  const { a, runs, marks, exams } = await tx(async (c) => {
+    const a = await assignmentFor(actor, assignmentId, c);
+    const runs = await q<{ id: string; status: string; current_period: number; total_periods: number; participant: string; suggested: string | null }>(
+    `select s.id, s.status, s.current_period, s.total_periods,
+            coalesce(t.name, u.full_name, 'Participant') as participant,
+            (select (x.result->>'weightedScore') from sim_assessments x where x.session_id = s.id order by x.created_at desc limit 1) as suggested
+       from sim_sessions s left join teams t on t.id = s.team_id left join users u on u.id = s.owner_user_id
+      where s.assignment_id = $1 order by participant`,
+    [a.id], c,
+  );
+    const marks = await q<MarkRow>(
+      `select m.id, m.session_id, m.stage, m.marker_id, u.full_name as marker_name, m.mark, m.feedback, m.note, m.suggested, m.created_at::text
+       from assessment_marks m left join users u on u.id = m.marker_id where m.assignment_id = $1`,
+      [a.id], c,
+    );
+    const exams = a.marking.exam ? await examEvidence(a.id, c) : [];
+    return { a, runs, marks, exams };
+  });
+  // Finished runs should have suggested scores even if learners have never opened their debrief.
+  // Bound work per request; the next refresh handles remaining uncached runs.
+  const missing = runs.filter((r) => r.status !== 'active' && r.suggested === null).slice(0, 6);
+  if (missing.length) {
+    const { debrief } = await import('./runs');
+    for (let i = 0; i < missing.length; i += 2) {
+      await Promise.all(missing.slice(i, i + 2).map(async (r) => {
+        try {
+          const result = await debrief(actor, r.id);
+          const score = result.assessment.weightedScore;
+          if (typeof score === 'number' && Number.isFinite(score)) r.suggested = String(score);
+        } catch {
+          // Assessment is formative evidence. A transient failure must not block academic marking.
+        }
+      }));
+    }
+  }
+  const rows = runs.map((r) => {
+    const v = viewMarks(marks.filter((m) => m.session_id === r.id), a.marking, actor.userId);
+    const { firstMarkerId, ...visible } = v;
+    return {
+      sessionId: r.id,
+      participant: r.participant,
+      finished: r.status !== 'active',
+      progress: `${r.current_period}/${r.total_periods}`,
+      suggested: num(r.suggested),
+      ...visible,
+      canSecondMark: a.marking.secondMarking && firstMarkerId !== actor.userId,
+      exams: exams.filter((e) => e.sessionId === r.id),
+    };
+  });
+  const ready = rows.filter((r) => r.agreed).length;
+  return {
+    assignment: { id: a.id, cohortId: a.cohort_id, title: a.title, policy: a.marking, releasedAt: a.marks_released_at ? new Date(a.marks_released_at).toISOString() : null },
+    rows,
+    ready,
+    total: rows.length,
+    canRelease: isApprover(actor, a.organisation_id) && !a.marks_released_at && rows.length > 0 && ready === rows.length,
+    isApprover: isApprover(actor, a.organisation_id),
+    policyLocked: Boolean(a.marks_released_at) || marks.length > 0 || !isApprover(actor, a.organisation_id),
+  };
+}
+
+export async function setMarkingPolicy(actor: Actor, assignmentId: string, input: MarkingPolicy) {
+  return tx(async (c) => {
+    const a = await assignmentFor(actor, assignmentId, c);
+    if (!isApprover(actor, a.organisation_id)) throw notFound('Assignment not found.');
+    if (a.marks_released_at) throw conflict('Marks for this assignment have been released; the policy can no longer change.');
+    if (await one('select 1 from assessment_marks where assignment_id = $1 limit 1', [a.id], c)) throw conflict('Marking policy is locked after the first mark is recorded.');
+    if (a.marking.exam && !input.exam && (await one('select 1 from exam_attempts where assignment_id = $1 limit 1', [a.id], c))) throw conflict('Participants have already opened the board examination, so it cannot be switched off.');
+    await c.query('update assignments set marking = $2 where id = $1', [a.id, JSON.stringify({ ...input, exam: Boolean(input.exam) })]);
+    await audit({ organisationId: a.organisation_id, actorUserId: actor.userId, action: 'marking.policy', entityType: 'assignment', entityId: a.id, detail: { ...input } }, c);
+    return { ok: true };
+  });
+}
+
+export async function recordMark(actor: Actor, assignmentId: string, input: { sessionId: string; stage: MarkStage; mark: number; feedback?: string; note?: string }) {
+  return tx(async (c) => {
+    const a = await assignmentFor(actor, assignmentId, c);
+    // assignmentFor locks the assignment before reading release status or policy.
+    if (a.marks_released_at) throw conflict('Marks for this assignment have been released and can no longer change.');
+    const run = await one<{ id: string; status: string }>('select id, status from sim_sessions where id = $1 and assignment_id = $2', [input.sessionId, a.id], c);
+    if (!run) throw notFound('That run is not part of this assignment.');
+    if (run.status === 'active') throw conflict('Runs are marked after they finish.');
+    const marks = await q<MarkRow>(
+      `select m.id, m.session_id, m.stage, m.marker_id, null as marker_name, m.mark, m.feedback, m.note, m.suggested, m.created_at::text
+         from assessment_marks m where m.session_id = $1`,
+      [run.id],
+      c,
+    );
+    const v = viewMarks(marks, a.marking, null);
+    const has = (s: MarkStage) => marks.some((m) => m.stage === s);
+    if (input.stage === 'first' && has('first')) throw conflict('This run already has a first mark. Record any change as the agreed mark.');
+    if (input.stage === 'second') {
+      if (!a.marking.secondMarking) throw badRequest('This assignment does not use second marking.');
+      if (has('second')) throw conflict('This run already has a second mark.');
+      if (!has('first')) throw conflict('The first mark comes before the second.');
+      if (v.firstMarkerId === actor.userId) throw conflict('The second mark must come from a different marker than the first.');
+    }
+    if (input.stage === 'agreed') {
+      if (!has('first')) throw conflict('Record the first mark before the agreed mark.');
+      if (a.marking.secondMarking && !has('second')) throw conflict('This assignment needs a second mark before the agreed mark.');
+      if (v.needsRationale && !input.note?.trim()) throw badRequest(`The first and second marks differ by more than ${a.marking.threshold}. Record the moderation rationale with the agreed mark.`);
+    }
+    const suggested = await one<{ s: string | null }>("select (result->>'weightedScore') as s from sim_assessments where session_id = $1 order by created_at desc limit 1", [run.id], c);
+    await c.query(
+      `insert into assessment_marks (organisation_id, assignment_id, session_id, stage, marker_id, mark, feedback, note, suggested)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+      [a.organisation_id, a.id, run.id, input.stage, actor.userId, input.mark, input.stage === 'agreed' ? input.feedback?.trim() || null : null, input.note?.trim() || null, suggested?.s ?? null],
+    );
+    // The audit log records that a mark was entered, not the mark itself.
+    await audit({ organisationId: a.organisation_id, actorUserId: actor.userId, action: `mark.${input.stage}`, entityType: 'sim_session', entityId: run.id, detail: { assignmentId: a.id } }, c);
+    return { ok: true };
+  });
+}
+
+/** The academic approval step: only an organisation administrator, only when every run has an agreed mark. */
+export async function releaseMarks(actor: Actor, assignmentId: string) {
+  return tx(async (c) => {
+    const a = await assignmentFor(actor, assignmentId, c);
+    if (!isApprover(actor, a.organisation_id)) throw notFound('Assignment not found.');
+    // assignmentFor locks the assignment before reading release status.
+    if (a.marks_released_at) throw conflict('These marks have already been released.');
+    const runs = await q<{ id: string; agreed: boolean }>(
+      "select s.id, exists(select 1 from assessment_marks m where m.session_id = s.id and m.stage = 'agreed') as agreed from sim_sessions s where s.assignment_id = $1",
+      [a.id],
+      c,
+    );
+    if (!runs.length) throw conflict('There is nothing to release yet.');
+    const missing = runs.filter((r) => !r.agreed).length;
+    if (missing) throw conflict(`${missing} run${missing === 1 ? ' has' : 's have'} no agreed mark yet.`);
+    await c.query('update assignments set marks_released_at = now(), marks_released_by = $2 where id = $1', [a.id, actor.userId]);
+    await audit({ organisationId: a.organisation_id, actorUserId: actor.userId, action: 'marks.release', entityType: 'assignment', entityId: a.id, detail: { runs: runs.length } }, c);
+    return { released: runs.length };
+  });
+}
+
+/** What a participant may see: the agreed mark and feedback, only after release. */
+export async function releasedMark(sessionId: string, assignmentId: string | null) {
+  if (!assignmentId) return null;
+  const a = await one<{ marks_released_at: string | null }>('select marks_released_at from assignments where id = $1', [assignmentId]);
+  if (!a?.marks_released_at) return null;
+  const m = await one<{ mark: string; feedback: string | null }>(
+    "select mark, feedback from assessment_marks where session_id = $1 and stage = 'agreed' order by created_at desc limit 1",
+    [sessionId],
+  );
+  return m ? { mark: Number(m.mark), feedback: m.feedback, releasedAt: new Date(a.marks_released_at).toISOString() } : null;
+}
