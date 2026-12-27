@@ -1,77 +1,82 @@
-# Praxis Core
+# PRAXIS
 
-Leadership simulation platform.
+An experiential management laboratory from Ambidexters. Participants run an organisation or a programme through a sequence of decision periods in a deterministic, auditable simulation. Afterwards they see what was hidden, what drove their results and how much was luck, and they can branch from any period to test an alternative.
 
-- **Frontend:** static site in [`public/`](public/) (no bundler — plain HTML/CSS/JS).
-- **Backend:** Vercel serverless functions in [`api/`](api/).
-- **Database:** Neon PostgreSQL, accessed only from the server via
-  [`@neondatabase/serverless`](https://github.com/neondatabase/serverless).
-- **Simulation engines:** [`simulations/`](simulations/) and [`engine/`](engine/).
+This repository holds the redeveloped platform. The previous static implementation is preserved unchanged in [`legacy/`](legacy/).
 
-## Architecture
+## What works today
 
-```
-public/            Static frontend (served as the web root)
-api/               Serverless functions
-  auth/            register, login, logout, me
-  simulations.js   list the catalog
-  runs.js          list / create runs
-  run.js           run detail
-  decide.js        apply a round's decisions + advance (DB-backed)
-  advance.js       advance a run one round (DB-backed)
-lib/               Server-only helpers (db, http, auth, catalog)
-engine/            Generic simulation state + decision engine
-db/migrations/     SQL migrations (idempotent)
-scripts/           migrate / seed / build helpers
-```
+| Area | Status |
+| --- | --- |
+| **PRAXIS CORE** (enterprise management) | Built and tested. 4 scenarios, 8 quarters each, double-entry accounting |
+| **PRAXIS PI** (project intelligence) | Built and tested as a vertical slice. 1 scenario (Northbridge Health), 12 four-week periods |
+| Strategy, Operations, Leadership and Studio labs | Not started. They are listed as "in development", with no buttons |
+| Accounts, cohorts, assignments, teams, event injection, CSV export | Built, with API tests and browser journeys |
+| Debrief: assessment, hidden truths, attribution, luck analysis, counterfactual branches | Built for both labs |
+| Demonstration mode with no account | Built. The engine runs in the browser, and the run is clearly labelled as not saved |
+| SSO, LTI, email, billing, analytics, AI assistance | Not started. The `/status` page says so |
 
-Persistence is database-backed: simulation runs (state, round, score) live in
-`simulation_runs`, and login uses persistent, database-backed sessions
-(`auth_sessions`) rather than in-memory state.
+The live status of every feature and integration is shown at `/status` and kept in [`docs/registers/`](docs/registers/).
 
-## Environment variables
+## Run it locally
 
-Server-side only — never exposed to the browser. Set locally in `.env`
-(git-ignored; copy from [`.env.example`](.env.example)) and in the Vercel
-project settings for deployment.
+Requirements: Node 20+ and PostgreSQL 16 binaries for the local database.
 
-| Variable         | Required | Purpose                                                      |
-| ---------------- | -------- | ------------------------------------------------------------ |
-| `DATABASE_URL`   | yes      | Neon PostgreSQL connection string (use the `-pooler` host).  |
-| `SESSION_SECRET` | yes      | Secret used to derive/verify session tokens. 32+ random bytes. |
-
-Generate a session secret:
+Start a disposable database on port 54329. This also prints the connection strings:
 
 ```bash
-node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+npm run db:local
 ```
 
-## Setup
+Install dependencies:
 
 ```bash
-npm install
-
-# Copy env template and fill in DATABASE_URL + SESSION_SECRET
-cp .env.example .env
-
-# Create/upgrade schema, then seed the simulation catalog
-npm run migrate
-npm run seed
-
-# Local build check
-npm run build
+npm ci
 ```
 
-Migrations are idempotent and safe to run against the existing database (which
-already contains `simulations` and `simulation_runs`). Run them from an
-environment that can reach Neon (your machine or CI) — the connection uses TLS
-on port 5432 / the Neon HTTPS SQL endpoint.
+Apply the migrations to the local database:
 
-## Deploying to Vercel
+```bash
+DATABASE_URL=postgres://praxis@127.0.0.1:54329/praxis npm run db:migrate
+```
 
-1. Add `DATABASE_URL` and `SESSION_SECRET` to the Vercel project
-   (Settings → Environment Variables, all environments).
-2. Deploy. Vercel installs dependencies, serves `public/` statically, and
-   compiles `api/**` to serverless functions.
-3. Run `npm run migrate && npm run seed` once against the production database
-   (locally with the production `DATABASE_URL`, or from CI).
+Start the development server:
+
+```bash
+DATABASE_URL=postgres://praxis@127.0.0.1:54329/praxis SESSION_SECRET=$(openssl rand -hex 32) npm run dev
+```
+
+Without `DATABASE_URL`, the public pages and demonstrations still work. Accounts and saved runs report that they are unavailable rather than failing silently.
+
+## Tests
+
+Run the simulation kernel, CORE, PI, and persistence/replay tests:
+
+```bash
+npm run test:engine
+```
+
+Run the database-backed platform tests (uses the local test database):
+
+```bash
+npm run test:api
+```
+
+Run the browser journeys and axe WCAG scans against a running server:
+
+```bash
+BASE_URL=http://localhost:3000 npm run e2e
+```
+
+## Documentation
+
+- [Architecture](docs/architecture.md)
+- [Architecture decision records](docs/adr/)
+- [Design system](docs/design-system.md)
+- [Registers](docs/registers/): implementation, integrations, security, assets, scenarios, frameworks, testing, known limitations, competitive benchmark
+- [Release history](docs/release-history.md)
+- [Evidence](docs/evidence/): engine benchmark, end-to-end report and screenshots
+
+## Configuration
+
+Copy `.env.example` to `.env`. Secrets are never committed. `DATABASE_URL` and `SESSION_SECRET` are read only on the server.

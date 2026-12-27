@@ -1,0 +1,38 @@
+{
+  "base": "http://localhost:3101",
+  "startedAt": "2026-12-27T19:50:46.247Z",
+  "steps": [
+    {
+      "name": "facilitator sets an assignment; participant plays it to the end",
+      "ok": true,
+      "ms": 6368
+    },
+    {
+      "name": "facilitator records first and agreed marks on the marking page",
+      "ok": true,
+      "ms": 1446
+    },
+    {
+      "name": "administrator releases; the participant sees the mark and feedback only",
+      "ok": true,
+      "ms": 1548
+    }
+  ],
+  "axe": [
+    {
+      "page": "marking",
+      "violations": []
+    },
+    {
+      "page": "marking-released",
+      "violations": []
+    },
+    {
+      "page": "debrief-with-mark",
+      "violations": []
+    }
+  ],
+  "consoleErrors": [],
+  "failures": [],
+  "finishedAt": "2026-12-27T19:50:55.712Z"
+}

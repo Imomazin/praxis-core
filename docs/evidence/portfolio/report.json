@@ -1,0 +1,48 @@
+{
+  "base": "http://localhost:3101",
+  "startedAt": "2026-12-27T19:50:17.704Z",
+  "steps": [
+    {
+      "name": "facilitator sets a team assignment with roles and individual marks",
+      "ok": true,
+      "ms": 6915
+    },
+    {
+      "name": "finance director changes the dividend; the chief executive plays to the end",
+      "ok": true,
+      "ms": 4395
+    },
+    {
+      "name": "finance director sees their record and submits a reflection",
+      "ok": true,
+      "ms": 1487
+    },
+    {
+      "name": "marker reads the evidence, records team and individual marks, and releases",
+      "ok": true,
+      "ms": 2818
+    },
+    {
+      "name": "each member's debrief shows their own mark and the team's",
+      "ok": true,
+      "ms": 1744
+    }
+  ],
+  "axe": [
+    {
+      "page": "reflection",
+      "violations": []
+    },
+    {
+      "page": "marking-portfolio",
+      "violations": []
+    },
+    {
+      "page": "debrief-individual",
+      "violations": []
+    }
+  ],
+  "consoleErrors": [],
+  "failures": [],
+  "finishedAt": "2026-12-27T19:50:35.188Z"
+}

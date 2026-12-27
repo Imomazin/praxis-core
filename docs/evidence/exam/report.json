@@ -1,0 +1,43 @@
+{
+  "base": "http://localhost:3101",
+  "startedAt": "2026-12-27T19:50:35.369Z",
+  "steps": [
+    {
+      "name": "facilitator sets a CORE assignment and enables the board examination",
+      "ok": true,
+      "ms": 2443
+    },
+    {
+      "name": "participant plays to the end and opens the examination from the debrief",
+      "ok": true,
+      "ms": 4268
+    },
+    {
+      "name": "participant answers, saves, reloads and submits",
+      "ok": true,
+      "ms": 1189
+    },
+    {
+      "name": "facilitator sees the evidence, marks and releases; participant sees worked answers",
+      "ok": true,
+      "ms": 2659
+    }
+  ],
+  "axe": [
+    {
+      "page": "exam",
+      "violations": []
+    },
+    {
+      "page": "marking-exam",
+      "violations": []
+    },
+    {
+      "page": "exam-review",
+      "violations": []
+    }
+  ],
+  "consoleErrors": [],
+  "failures": [],
+  "finishedAt": "2026-12-27T19:50:46.036Z"
+}

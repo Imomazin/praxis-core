@@ -1,0 +1,36 @@
+# Known limitations
+
+- **PI forecasts** assume the planned team sizes. Staffing changes shift true progress but not the participant-facing forecast.
+- **PI governance evaluation** in the debrief values each call against the true state at that moment. This is a deliberate hindsight lens, and the debrief says so.
+- **Calibration** of scenario parameters is plausibility-based. The scenarios have not been validated against empirical data or with pilot cohorts.
+- **Teams** share one run; executive roles restrict editing (ADR 0009). Individual marks within teams are optional (ADR 0013), single numbers set against the team mark, without second marking.
+- **Debt maturities** (ADR 0014) exist only in Halden Advisory v2; the other CORE scenarios and the capstone keep a single term balance. Tranches share one interest rate (base plus term spread). The board budget covers revenue, EBITDA and closing cash only, with no line-by-line cost budget.
+- **Research mode** (consented export, anonymisation) is not built.
+- **Accounts:** there is no password reset, email verification or account deletion.
+- **Demonstrations** expose scenario configs in the browser (security S-07).
+- **Release tagging:** a baseline tag push for the pre-redevelopment state was refused by the git proxy. The legacy state remains identifiable at commit 72fada1.
+- **Deployment:**
+  - Not verified. The deployed hosts and the `ambidexters.com` domains were not reachable from the build environment.
+  - The repository appears linked to two Vercel projects (one named `lumina-simulation-core`). This must be resolved before any deployment, so that Lumina ONE is not affected.
+- **Neon:** production has migrations 0001–0005 (PR 9, 23 December 2026). Migration 0006 (board examinations) is on the staging branch (27 December 2026), not production. Migration 0007 (rubrics) is on the staging branch (27 December 2026), not production. Migration 0008 (contribution portfolio) is on the staging branch (27 December 2026), not production.
+- **Not yet measured:** Core Web Vitals and manual screen-reader testing.
+
+- **OPERATIONS:** Saved runs and cohorts are supported. Team editing and moderated assessment are not. All three illustrative scenarios share a single-product assembly model. No age-dependent backlogs, food expiry, multi-product BOM, revenue accounting or validated lifecycle carbon inventory. Export the JSON before leaving the page.
+- **Marking (ADR 0010):** administrators appoint existing accounts as facilitators (PR 9); there is no invitation flow or assignment-scoped marker role. The released-marks CSV identifies people by name and email only: Praxis holds no student numbers, so matching to a student record system is the institution's step. No extensions or late penalties.
+- **Capstone (Kestrel):**
+  - Shared markets (ADR 0008): the market size is fixed when the first round clears, so late teams cannot join. A failed team leaves without the market being resized. Previews assume rivals repeat their last offer, and branches hold rivals fixed (open loop).
+  - Previews cover one quarter and use a generic reference-class prior for initiatives. Branches are open-loop and change board decisions only. There is no attribution or luck analysis.
+  - Cumulative economic profit over eight quarters understates capability built late; there is no terminal-value measure.
+  - The parameters are illustrative and not empirically calibrated (see `docs/scenarios/capstone-kestrel.md`).
+  - The 12-week campaign map is fixed in the scenario. Instructors cannot yet edit weeks, resources or assessment.
+- **Visual identity:**
+  - The lab hero videos and scenario photographs are earlier media, now cool-graded. Their licences still need verifying (asset register).
+  - The signed-in workspaces were checked by the journeys but have not yet been redesigned around the command-centre layout.
+  - There is no manual screen-reader pass yet.
+- **Operations:**
+  - Single product and line, with open-loop robustness analysis.
+  - No multi-site network or 3D world.
+  - Emission factors are illustrative (see `docs/scenarios/operations-institutional.md`).
+- **Board examination (ADR 0011):** open book, with no time limit or invigilation. CORE and CAPSTONE runs only. The question set is fixed per engine version. Team members are examined individually; individual marks are available through ADR 0013.
+- **Rubrics (ADR 0012):** one rubric per assignment; no shared library or versioning; level descriptors per level, not per criterion; the template's outcomes and bands are placeholders, not an institutional standard.
+- **Contribution portfolio (ADR 0013):** records changes to the shared draft and commits, not discussion or offline analysis; no peer assessment by design.

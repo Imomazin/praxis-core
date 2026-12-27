@@ -1,0 +1,5 @@
+scenario            step (ms)           full run (ms)       preview n=120 (ms)  attribution (ms)    counterfactual (ms) luck n=60 (ms)      
+core-kestrel        5.9                 23.6                32.9                1.6                 4.2                 369.1               
+core-halden         0.4                 3.5                 17.0                0.8                 2.6                 327.0               
+core-ledgerline     0.7                 2.6                 19.1                0.7                 2.4                 312.7               
+core-adebayo        0.3                 3.9                 18.2                1.1                 3.1                 410.1               
