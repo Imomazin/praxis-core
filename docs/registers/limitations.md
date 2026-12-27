@@ -11,7 +11,7 @@
 - **Deployment:**
   - Not verified. The deployed hosts and the `ambidexters.com` domains were not reachable from the build environment.
   - The repository appears linked to two Vercel projects (one named `lumina-simulation-core`). This must be resolved before any deployment, so that Lumina ONE is not affected.
-- **Neon:** production has migrations 0001–0005 (PR 9, 23 December 2026). Migration 0006 (board examinations) is on the local database only.
+- **Neon:** production has migrations 0001–0005 (PR 9, 23 December 2026). Migration 0006 (board examinations) is on the staging branch (27 December 2026), not production.
 - **Not yet measured:** Core Web Vitals and manual screen-reader testing.
 
 - **OPERATIONS:** Saved runs and cohorts are supported. Team editing and moderated assessment are not. All three illustrative scenarios share a single-product assembly model. No age-dependent backlogs, food expiry, multi-product BOM, revenue accounting or validated lifecycle carbon inventory. Export the JSON before leaving the page.
