@@ -1,26 +1,26 @@
 {
   "base": "http://localhost:3101",
-  "startedAt": "2026-12-27T17:57:18.841Z",
+  "startedAt": "2026-12-27T19:52:06.568Z",
   "journeys": [
     {
       "name": "public pages render, link and pass axe",
       "ok": true,
-      "ms": 17281
+      "ms": 17540
     },
     {
       "name": "CORE demonstration: preview, play to the end, debrief, counterfactual",
       "ok": true,
-      "ms": 8375
+      "ms": 8349
     },
     {
       "name": "PI demonstration: intelligence, governance, schedule risk and debrief",
       "ok": true,
-      "ms": 8258
+      "ms": 8210
     },
     {
       "name": "Cohort journey: facilitator and participant, with injection and export",
       "ok": true,
-      "ms": 11834
+      "ms": 11663
     }
   ],
   "axe": [
@@ -125,12 +125,12 @@
     "My Praxis · PRAXIS"
   ],
   "csvSample": [
-    "\"participant_or_team\",\"assignment\",\"lab\",\"status\",\"period\",\"total_periods\",\"register_entries\",\"metric\",\"value\"",
-    "\"Pat Participant\",\"Northbridge Health\",\"pi\",\"active\",1,12,1,\"reportedStatus\",\"green\"",
-    "\"Pat Participant\",\"Northbridge Health\",\"pi\",\"active\",1,12,1,\"cpi\",1.417",
-    "\"Pat Participant\",\"Northbridge Health\",\"pi\",\"active\",1,12,1,\"spi\",0.95"
+    "\"participant_or_team\",\"assignment\",\"lab\",\"status\",\"period\",\"total_periods\",\"register_entries\",\"released_mark\",\"metric\",\"value\"",
+    "\"Pat Participant\",\"Northbridge Health\",\"pi\",\"active\",1,12,1,\"\",\"reportedStatus\",\"green\"",
+    "\"Pat Participant\",\"Northbridge Health\",\"pi\",\"active\",1,12,1,\"\",\"cpi\",1.417",
+    "\"Pat Participant\",\"Northbridge Health\",\"pi\",\"active\",1,12,1,\"\",\"spi\",0.95"
   ],
-  "finishedAt": "2026-12-27T17:58:04.689Z",
+  "finishedAt": "2026-12-27T19:52:52.435Z",
   "summary": {
     "journeys": 4,
     "failed": 0,

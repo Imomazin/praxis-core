@@ -41,7 +41,15 @@ export default async function MarkingPage({ params }: { params: Promise<{ id: st
         <div className="panel stack" aria-live="polite">
           <h2 style={{ fontSize: 18 }}>Release</h2>
           {released ? (
-            <p className="small">Released {dateTime(s.assignment.releasedAt!)}. Marks can no longer change.</p>
+            <>
+              <p className="small">Released {dateTime(s.assignment.releasedAt!)}. Marks can no longer change.</p>
+              <p>
+                <a className="btn btn-sm" href={`/api/assignments/${s.assignment.id}/marks/export`} download>
+                  Download released marks (CSV)
+                </a>
+              </p>
+              <p className="tiny muted">One row per person: the official mark, the team mark for team runs{s.rubric ? ', agreed criterion and outcome scores' : ''} and feedback. Suggested scores, first and second marks and internal notes are not included.</p>
+            </>
           ) : (
             <>
               <p className="small">

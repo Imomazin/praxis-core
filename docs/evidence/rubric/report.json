@@ -1,26 +1,26 @@
 {
   "base": "http://localhost:3101",
-  "startedAt": "2026-12-27T17:55:33.562Z",
+  "startedAt": "2026-12-27T19:49:52.472Z",
   "steps": [
     {
       "name": "administrator builds a rubric from the template; weights must total 100",
       "ok": true,
-      "ms": 3537
+      "ms": 4267
     },
     {
       "name": "participant plays a PI run to the end",
       "ok": true,
-      "ms": 2852
+      "ms": 3018
     },
     {
       "name": "marker scores each criterion; the weighted mark is computed; agreed and released",
       "ok": true,
-      "ms": 3639
+      "ms": 3731
     },
     {
       "name": "participant sees the mark broken down by criterion and learning outcome",
       "ok": true,
-      "ms": 1279
+      "ms": 1283
     }
   ],
   "axe": [
@@ -39,5 +39,5 @@
   ],
   "consoleErrors": [],
   "failures": [],
-  "finishedAt": "2026-12-27T17:55:44.986Z"
+  "finishedAt": "2026-12-27T19:50:05.090Z"
 }

@@ -22,6 +22,8 @@ import { audit } from './audit';
 import { hasOrgRole, type Actor } from './auth';
 import { examEvidence } from './exams';
 import { teamEvidence } from './portfolio';
+import { csvLine } from '@/lib/csv';
+import { EXEC_ROLES, parseRole } from '@/engine/roles';
 import { levelFor, outcomeAttainment, scoresProblem, weightedMark, type CriterionScores, type Rubric } from '@/lib/rubric';
 
 export interface MarkingPolicy {
@@ -349,4 +351,75 @@ export async function releasedMark(sessionId: string, assignmentId: string | nul
   const base = { releasedAt: new Date(a.marks_released_at).toISOString(), breakdown };
   if (mine) return { ...base, mark: Number(mine.mark), feedback: mine.feedback ?? m.feedback, team: { mark: Number(m.mark), feedback: m.feedback } };
   return { ...base, mark: Number(m.mark), feedback: m.feedback, team: null };
+}
+
+/**
+ * Released marks, one row per person, for upload to a student record system (G-22).
+ *
+ * - Markers of the organisation only, and only after release: the file holds
+ *   approved marks and nothing else. Suggested simulation scores, exam
+ *   objective scores, first and second marks, internal notes and moderation
+ *   rationale are never included.
+ * - `mark` is the person's official mark: their individual mark under
+ *   individual marking, otherwise the run's agreed mark. Team runs list each
+ *   member; `team_mark` repeats the run's agreed mark for reference.
+ * - With a rubric, criterion and outcome columns hold the agreed team scores.
+ * - Email is the only identifier Praxis holds for matching to a student
+ *   record; the export is audited (row count only).
+ */
+export async function exportReleasedMarksCsv(actor: Actor, assignmentId: string): Promise<{ csv: string; filename: string }> {
+  return tx(async (c) => {
+    const a = await assignmentFor(actor, assignmentId, c);
+    if (!a.marks_released_at) throw conflict('Marks for this assignment have not been released, so there is nothing to export yet.');
+    const people = await q<{ session_id: string; team: string | null; user_id: string; name: string | null; email: string; team_role: string | null }>(
+      `select s.id as session_id, t.name as team, u.id as user_id, u.full_name as name, u.email, cm.team_role
+         from sim_sessions s
+         left join teams t on t.id = s.team_id
+         join cohort_members cm on cm.cohort_id = s.cohort_id and cm.role = 'participant'
+              and ((s.team_id is not null and cm.team_id = s.team_id) or (s.team_id is null and cm.user_id = s.owner_user_id))
+         join users u on u.id = cm.user_id
+        where s.assignment_id = $1
+        order by t.name nulls first, u.full_name`,
+      [a.id], c,
+    );
+    const marks = await q<{ session_id: string; mark: string; feedback: string | null; criteria: CriterionScores | null; individual: boolean; member_id: string | null }>(
+      `select session_id, mark, feedback, criteria, individual, member_id from assessment_marks
+        where assignment_id = $1 and stage = 'agreed' order by created_at`,
+      [a.id], c,
+    );
+    // Latest agreed row wins (revisions are new rows).
+    const team = new Map<string, (typeof marks)[number]>();
+    const indiv = new Map<string, (typeof marks)[number]>();
+    for (const m of marks) {
+      if (!m.individual) team.set(m.session_id, m);
+      else if (m.member_id) indiv.set(`${m.session_id}:${m.member_id}`, m);
+    }
+    const r = a.rubric;
+    const header = [
+      'name', 'email', 'team', 'team_role', 'mark', 'mark_basis', 'team_mark', 'level',
+      ...(r ? r.criteria.map((x) => `criterion:${x.id}`) : []),
+      ...(r ? r.outcomes.map((o) => `outcome:${o.code}`) : []),
+      'feedback', 'released_at',
+    ];
+    const releasedAt = new Date(a.marks_released_at).toISOString();
+    const lines = [csvLine(header)];
+    for (const p of people) {
+      const t = team.get(p.session_id);
+      if (!t) continue;
+      const im = a.marking.individualMarks && p.team ? indiv.get(`${p.session_id}:${p.user_id}`) : undefined;
+      const mark = Number((im ?? t).mark);
+      const basis = im ? 'individual' : p.team ? 'team' : 'own run';
+      const crit = t.criteria;
+      lines.push(csvLine([
+        p.name ?? '', p.email, p.team ?? '', p.team ? EXEC_ROLES.find((x) => x.id === parseRole(p.team_role))?.label ?? p.team_role ?? '' : '',
+        mark, basis, p.team ? Number(t.mark) : '', r ? levelFor(r, mark)?.label ?? '' : '',
+        ...(r ? r.criteria.map((x) => (crit ? crit[x.id] : '')) : []),
+        ...(r ? outcomeAttainment(r, crit ?? {}).map((o) => (crit ? o.score : '')) : []),
+        (im?.feedback ?? t.feedback) ?? '', releasedAt,
+      ]));
+    }
+    await audit({ organisationId: a.organisation_id, actorUserId: actor.userId, action: 'marks.export', entityType: 'assignment', entityId: a.id, detail: { rows: lines.length - 1 } }, c);
+    const slug = a.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'assignment';
+    return { csv: lines.join('\n') + '\n', filename: `praxis-released-marks-${slug}.csv` };
+  });
 }

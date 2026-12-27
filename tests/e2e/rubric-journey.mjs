@@ -156,6 +156,14 @@ await step('marker scores each criterion; the weighted mark is computed; agreed 
   await fp.getByText('Released 1 mark.').waitFor();
   await fp.reload({ waitUntil: 'networkidle' });
   await fp.getByRole('table', { name: 'Mean agreed attainment per learning outcome' }).waitFor();
+  const href = await fp.getByRole('link', { name: 'Download released marks (CSV)' }).getAttribute('href');
+  const res = await fp.request.get(new URL(href, BASE).toString());
+  const text = await res.text();
+  if (res.status() !== 200 || !/attachment; filename="praxis-released-marks-/.test(res.headers()['content-disposition'] ?? '')) throw new Error(`Export failed (${res.status()})`);
+  const [head, row] = text.trim().split('\n');
+  if (!head.startsWith('"name","email","team","team_role","mark","mark_basis"') || !head.includes('"criterion:finance"') || !head.includes('"outcome:LO2"')) throw new Error(`Export header unexpected: ${head}`);
+  if (!row.startsWith('"Uma Learner"') || !row.includes(',62.8,"own run"')) throw new Error(`Export row unexpected: ${row}`);
+  fs.writeFileSync(path.join(OUT, 'released-marks-sample.csv'), text.replace(/"[^"]*@example\.test"/g, '"(email removed)"'));
   await shot(fp, '03-outcome-attainment', true);
 });
 

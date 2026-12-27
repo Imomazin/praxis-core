@@ -5,7 +5,7 @@
 - A dimension reaches 100% only when its acceptance criteria are fully met. Those criteria are the S1 and S2 rows of `gap-register.md` that map to the dimension.
 - Integrity gates are reported separately and are never averaged away.
 
-**Assessed:** 23 December 2026, branch `claude/charming-bohr-w9cb67`, after the finance, board-examination, rubric and contribution-portfolio increments. (Correction: earlier totals of 48.5% and 50.0% were arithmetic errors; the rows gave 48.25% and 49.75%.)
+**Assessed:** 23 December 2026, branch `claude/charming-bohr-w9cb67`, after the finance, board-examination, rubric, contribution-portfolio and marks-export increments. (Correction: earlier totals of 48.5% and 50.0% were arithmetic errors; the rows gave 48.25% and 49.75%.)
 
 ## Integrity gates (pass or fail; any fail blocks release whatever the score)
 
@@ -28,7 +28,7 @@
 | Competitive and collaborative simulation | 10% | 55% | **Demonstrated:** a shared market with order-independent clearing, five executive roles with server-enforced rights, facilitator round close. **Missing:** bot teams, approvals and negotiation, cross-institution competition. |
 | Lecturer experience | 10% | 45% | **Demonstrated:** cohorts, join codes, teams, roles, assignments, event injection, live monitor, CSV export, marking. **Missing:** full teaching materials (G-17), intervention alerts (G-21), scenario builder (G-12). |
 | Strategic intelligence and debriefing | 10% | 55% | **Demonstrated:** decision register, previews, counterfactual branches, luck analysis, intelligence inbox with reliability grades, debriefs. **Missing:** expected-versus-realised Studio (G-19), causal pathway graph (G-20), AI coach (G-11). |
-| Institutional readiness | 5% | 30% | **Demonstrated:** production deployed with readiness gating, migrations ledger, audit log, staff appointment. **Missing:** LTI (G-16), SSO, password reset (G-24), load test (G-25). |
-| **Weighted total** | 100% | **52.0%** | Not a release score. Integrity gates above are reported separately. |
+| Institutional readiness | 5% | 35% | **Demonstrated:** production deployed with readiness gating, migrations ledger, audit log, staff appointment; a per-person released-marks CSV for student record systems (G-22; email is the only identifier, as Praxis holds no student numbers). **Missing:** LTI (G-16), SSO, password reset (G-24), load test (G-25). |
+| **Weighted total** | 100% | **52.25%** | Not a release score. Integrity gates above are reported separately. |
 
 **Comparison with competitors.** No numerical score is given to any competitor, because none was observed hands-on. The benchmark report records documented capabilities only.

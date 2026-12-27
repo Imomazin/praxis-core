@@ -44,6 +44,22 @@ describe.skipIf(!safe)('platform (database)', () => {
     await db?.closePool();
   });
 
+  // Minimal CSV reader for our own exports (quoted cells, "" escapes, bare numbers).
+  const readCsv = (text: string) =>
+    text.trim().split('\n').map((line) => {
+      const out: (string | number)[] = [];
+      const re = /("((?:[^"]|"")*)"|[^,]*)(,|$)/g;
+      let m: RegExpExecArray | null;
+      while ((m = re.exec(line)) && m[0] !== '') {
+        out.push(m[2] !== undefined ? m[2].replace(/""/g, '"') : m[1] === '' ? '' : Number(m[1]));
+        if (m[3] === '') break;
+      }
+      return out;
+    });
+  const asRecords = (text: string) => {
+    const [h, ...rows] = readCsv(text);
+    return rows.map((r) => Object.fromEntries(h.map((k, i) => [String(k), r[i]])));
+  };
   const newUser = async (name: string) => {
     const email = `${name.toLowerCase()}.${Math.random().toString(36).slice(2, 8)}@example.test`;
     const { userId } = await auth.registerUser({ email, password: 'correct horse battery', fullName: name });
@@ -407,7 +423,24 @@ describe.skipIf(!safe)('platform (database)', () => {
       expect(sheet.outcomes.map((o) => o.code)).toEqual(['LO1', 'LO2', 'LO3', 'LO4']);
       expect(sheet.outcomes.find((o) => o.code === 'LO2')).toMatchObject({ mean: 60, level: 'Good', n: 1, inLowest: 0 });
       expect((await runs.debrief(pa, id)).officialMark).toBeNull();
+      // No export before release, and the cohort export's mark column stays empty.
+      await expect(marking.exportReleasedMarksCsv(aAdmin, asg.id)).rejects.toMatchObject({ status: 409 });
+      const before = asRecords(await cohorts.exportCohortCsv(aAdmin, cohort.id));
+      expect(before.every((x) => x.released_mark === '')).toBe(true);
       await marking.releaseMarks(aAdmin, asg.id);
+      await expect(marking.exportReleasedMarksCsv(pa, asg.id)).rejects.toMatchObject({ status: 404 });
+      const exp = await marking.exportReleasedMarksCsv(aMarker, asg.id);
+      expect(exp.filename).toMatch(/^praxis-released-marks-[a-z0-9-]+\.csv$/);
+      const recs = asRecords(exp.csv);
+      expect(recs).toHaveLength(1);
+      expect(recs[0]).toMatchObject({ name: expect.stringMatching(/^Tam/), mark: 62.8, mark_basis: 'own run', team_mark: '', level: 'Good', 'criterion:finance': 60, 'criterion:performance': 45, 'outcome:LO2': 60, 'outcome:LO4': 81, feedback: 'Solid reading of the accounts.' });
+      // Approved marks only: no first-mark scores, notes or suggested scores.
+      expect(exp.csv).not.toContain('55.5');
+      expect(exp.csv).not.toContain('INTERNAL-RB');
+      expect(exp.csv).not.toMatch(/suggest/i);
+      const after = asRecords(await cohorts.exportCohortCsv(aAdmin, cohort.id));
+      expect(after.length).toBeGreaterThan(0);
+      expect(after.every((x) => x.released_mark === 62.8)).toBe(true);
       const official = (await runs.debrief(pa, id)).officialMark!;
       const expected = Math.round((45 * 15 + 70 * 20 + 60 * 20 + 62 * 20 + 81 * 15 + 55 * 10) / 10) / 10;
       expect(official.mark).toBe(expected);
@@ -506,6 +539,15 @@ describe.skipIf(!safe)('platform (database)', () => {
       // Reflections close at release.
       await marking.releaseMarks(facActor, asg.id);
       await expect(portfolio.saveReflection(aA, run.id, { contribution: 'late', learning: '' })).rejects.toMatchObject({ status: 409 });
+      const pex = asRecords((await marking.exportReleasedMarksCsv(facActor, asg.id)).csv);
+      expect(pex.map((x) => [String(x.name).split('.')[0].split(' ')[0], x.mark, x.mark_basis, x.team_mark, x.team_role, x.feedback])).toEqual([
+        ['Max', 66, 'individual', 62, 'Chief executive', 'MAX-FEEDBACK'],
+        ['Nia', 62, 'individual', 62, 'Commercial director', 'TEAM-FEEDBACK'],
+      ]);
+      expect(JSON.stringify(pex)).not.toContain('INTERNAL-IM');
+      expect(JSON.stringify(pex)).not.toContain('REFL-');
+      const exportAudit = await db.q<{ detail: { rows: number } }>("select detail from audit_log where organisation_id = $1 and action = 'marks.export'", [inst.id]);
+      expect(exportAudit.map((x) => x.detail)).toEqual([{ rows: 2 }]);
       const ma = (await runs.debrief(aA, run.id)).officialMark!;
       const mb = (await runs.debrief(bA, run.id)).officialMark!;
       expect(ma).toMatchObject({ mark: 66, feedback: 'MAX-FEEDBACK', team: { mark: 62 } });

@@ -1,71 +1,71 @@
 {
   "base": "http://localhost:3101",
-  "startedAt": "2026-12-27T17:56:06.929Z",
+  "startedAt": "2026-12-27T19:50:55.910Z",
   "steps": [
     {
       "name": "homepage (command identity)",
       "ok": true,
-      "ms": 1246
+      "ms": 1137
     },
     {
       "name": "capstone scenario page requires an account (no browser demo)",
       "ok": true,
-      "ms": 1427
+      "ms": 1403
     },
     {
       "name": "register and start the campaign",
       "ok": true,
-      "ms": 1731
+      "ms": 1704
     },
     {
       "name": "boardroom: commit posture and propose initiatives",
       "ok": true,
-      "ms": 1012
+      "ms": 935
     },
     {
       "name": "every room renders and passes axe",
       "ok": true,
-      "ms": 2154
+      "ms": 1762
     },
     {
       "name": "quarter 1 outcome reveal",
       "ok": true,
-      "ms": 705
+      "ms": 706
     },
     {
       "name": "commission an audit and see the finding next quarter",
       "ok": true,
-      "ms": 998
+      "ms": 882
     },
     {
       "name": "finance room: returns, covenants, variance and a business case from the ledger",
       "ok": true,
-      "ms": 1309
+      "ms": 1248
     },
     {
       "name": "preview the next quarter on the information set",
       "ok": true,
-      "ms": 1388
+      "ms": 1313
     },
     {
       "name": "play to the end of the campaign",
       "ok": true,
-      "ms": 1394
+      "ms": 1376
     },
     {
       "name": "debrief reveals programmes, intelligence and the board",
       "ok": true,
-      "ms": 1603
+      "ms": 1462
     },
     {
       "name": "debrief branch: change quarter 1 board decisions and replay",
       "ok": true,
-      "ms": 1041
+      "ms": 1206
     },
     {
       "name": "mobile layout (390px) has no horizontal overflow",
       "ok": true,
-      "ms": 2333
+      "ms": 2241
     }
   ],
   "axe": [
@@ -121,6 +121,6 @@
   "consoleErrors": [],
   "failures": [],
   "leaks": [],
-  "runUrl": "http://localhost:3101/runs/fb0bf890-57f0-459c-a984-dcf1b1176b2c",
-  "finishedAt": "2026-12-27T17:56:25.418Z"
+  "runUrl": "http://localhost:3101/runs/83f03437-ee2a-45d8-9ed5-e84bc290926a",
+  "finishedAt": "2026-12-27T19:51:13.424Z"
 }

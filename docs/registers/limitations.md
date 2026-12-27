@@ -15,7 +15,7 @@
 - **Not yet measured:** Core Web Vitals and manual screen-reader testing.
 
 - **OPERATIONS:** Saved runs and cohorts are supported. Team editing and moderated assessment are not. All three illustrative scenarios share a single-product assembly model. No age-dependent backlogs, food expiry, multi-product BOM, revenue accounting or validated lifecycle carbon inventory. Export the JSON before leaving the page.
-- **Marking (ADR 0010):** administrators appoint existing accounts as facilitators (PR 9); there is no invitation flow or assignment-scoped marker role. Released marks are not in the CSV export. No extensions or late penalties.
+- **Marking (ADR 0010):** administrators appoint existing accounts as facilitators (PR 9); there is no invitation flow or assignment-scoped marker role. The released-marks CSV identifies people by name and email only: Praxis holds no student numbers, so matching to a student record system is the institution's step. No extensions or late penalties.
 - **Capstone (Kestrel):**
   - Shared markets (ADR 0008): the market size is fixed when the first round clears, so late teams cannot join. A failed team leaves without the market being resized. Previews assume rivals repeat their last offer, and branches hold rivals fixed (open loop).
   - Previews cover one quarter and use a generic reference-class prior for initiatives. Branches are open-loop and change board decisions only. There is no attribution or luck analysis.

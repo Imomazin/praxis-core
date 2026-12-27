@@ -10,6 +10,7 @@ import type pg from 'pg';
 import { one, q, tx } from './db';
 import { badRequest, conflict, forbidden, notFound } from './errors';
 import { audit } from './audit';
+import { csvCell } from '@/lib/csv';
 import { hasOrgRole, loadActor, type Actor } from './auth';
 import { ensureLibraryVersion, getScenarioVersion } from './scenarios';
 import { headline, loadRun, type RunRow } from './runs';
@@ -322,23 +323,27 @@ export async function injectEvent(actor: Actor, input: { runId?: string; assignm
   return { queued: applied };
 }
 
-export const csvCell = (v: unknown) => {
-  // Finite numbers are written bare so negative values stay numeric.
-  if (typeof v === 'number' && Number.isFinite(v)) return String(v);
-  const s = v === null || v === undefined ? '' : String(v);
-  // Neutralise spreadsheet formula injection and quote.
-  const safe = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
-  return `"${safe.replace(/"/g, '""')}"`;
-};
+export { csvCell } from '@/lib/csv';
 
 export async function exportCohortCsv(actor: Actor, cohortId: string): Promise<string> {
   const d = await cohortDetail(actor, cohortId);
-  const header = ['participant_or_team', 'assignment', 'lab', 'status', 'period', 'total_periods', 'register_entries', 'metric', 'value'];
+  const header = ['participant_or_team', 'assignment', 'lab', 'status', 'period', 'total_periods', 'register_entries', 'released_mark', 'metric', 'value'];
   const lines = [header.map(csvCell).join(',')];
+  // The run's agreed (team or individual-run) mark, only once its assignment's marks are released; empty before.
+  // Per-person marks under individual marking are in the assignment's released-marks export.
+  const released = new Map(
+    (await q<{ session_id: string; mark: string }>(
+      `select distinct on (m.session_id) m.session_id, m.mark
+         from assessment_marks m join assignments a on a.id = m.assignment_id
+        where a.cohort_id = $1 and a.marks_released_at is not null and m.stage = 'agreed' and not m.individual
+        order by m.session_id, m.created_at desc`,
+      [cohortId],
+    )).map((x) => [x.session_id, Number(x.mark)]),
+  );
   for (const r of d.runs) {
     const a = d.assignments.find((x) => x.id === r.assignment_id);
     for (const [k, v] of Object.entries(r.monitor)) {
-      lines.push([r.participant, a?.title ?? '', r.lab, r.status, r.current_period, r.total_periods, r.registerEntries, k, typeof v === 'number' ? Math.round(v * 1000) / 1000 : v].map(csvCell).join(','));
+      lines.push([r.participant, a?.title ?? '', r.lab, r.status, r.current_period, r.total_periods, r.registerEntries, released.get(r.id) ?? null, k, typeof v === 'number' ? Math.round(v * 1000) / 1000 : v].map(csvCell).join(','));
     }
   }
   await audit({ organisationId: d.cohort.organisation_id, actorUserId: actor.userId, action: 'cohort.export', entityType: 'cohort', entityId: cohortId, detail: { rows: lines.length - 1 } });
