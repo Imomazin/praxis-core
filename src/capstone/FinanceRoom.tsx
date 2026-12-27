@@ -12,6 +12,7 @@ import { capitalChargeRate } from '@/engine/finance/rates';
 import { npv, irr, payback, quarterlyToAnnual } from '@/engine/finance/appraisal';
 import { LineChart, Waterfall } from '@/components/charts';
 import { StatementsView } from '@/workspace/common';
+import { BudgetVarianceView } from '@/workspace/DebtBudget';
 import { money, pct, signed } from '@/lib/format';
 
 type Initiative = { id: string; name: string; budget: number; plannedQuarters: number };
@@ -161,6 +162,7 @@ export function FinanceRoom({ ent, history, initiatives }: { ent: Pick<CoreConfi
       <section className="panel">
         <StatementsView s={last.statements} cur={cur} label={last.label} />
       </section>
+      <BudgetVarianceView history={history} cur={cur} />
     </div>
   );
 }

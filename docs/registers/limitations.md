@@ -4,6 +4,7 @@
 - **PI governance evaluation** in the debrief values each call against the true state at that moment. This is a deliberate hindsight lens, and the debrief says so.
 - **Calibration** of scenario parameters is plausibility-based. The scenarios have not been validated against empirical data or with pilot cohorts.
 - **Teams** share one run; executive roles restrict editing (ADR 0009). Individual marks within teams are optional (ADR 0013), single numbers set against the team mark, without second marking.
+- **Debt maturities** (ADR 0014) exist only in Halden Advisory v2; the other CORE scenarios and the capstone keep a single term balance. Tranches share one interest rate (base plus term spread). The board budget covers revenue, EBITDA and closing cash only, with no line-by-line cost budget.
 - **Research mode** (consented export, anonymisation) is not built.
 - **Accounts:** there is no password reset, email verification or account deletion.
 - **Demonstrations** expose scenario configs in the browser (security S-07).

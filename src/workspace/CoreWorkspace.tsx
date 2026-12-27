@@ -7,6 +7,7 @@ import type { PreviewResult } from '@/engine/core/analysis';
 import type { Adapter, CoreWorkspaceData, RegisterDraft } from './types';
 import { Tabs, Timeline, Traces, Notices, RegisterForm, StatementsView, Stat, NumberField, ErrorNote } from './common';
 import { EnterpriseMap } from './EnterpriseMap';
+import { BudgetFields, BudgetVarianceView, MaturityLadder } from './DebtBudget';
 import { LineChart, IntervalChart } from '@/components/charts';
 import { compact, money, num, pct, signed, DIFFICULTY_LABEL } from '@/lib/format';
 import { ApiError } from './api';
@@ -271,7 +272,7 @@ export function CoreWorkspace({ initial, adapter }: { initial: CoreWorkspaceData
                   </div>
                   <div className="stats" style={{ ['--cols' as string]: 4 }}>
                     <Stat label="Opening cash" value={money(view.balances.cash, cur)} />
-                    <Stat label="Term debt" value={money(view.balances.termDebt, cur)} />
+                    <Stat label="Term debt" value={money(-view.balances.termDebt, cur)} />
                     <Stat label="Revolving credit limit" value={money(config.finance.revolverLimit, cur)} />
                     <Stat label="Quarters to run" value={String(view.totalPeriods)} />
                   </div>
@@ -312,7 +313,10 @@ export function CoreWorkspace({ initial, adapter }: { initial: CoreWorkspaceData
 
             {tab === 'statements' ? (
               rec ? (
-                <StatementsView s={rec.statements} cur={cur} label={rec.label} />
+                <>
+                  <StatementsView s={rec.statements} cur={cur} label={rec.label} />
+                  <BudgetVarianceView history={view.history} cur={cur} />
+                </>
               ) : (
                 <p className="empty">Statements appear after the first quarter is run.</p>
               )
@@ -688,16 +692,21 @@ export function CoreDecisionForm({
         <div className="decision-group">
           <h3>Funding and distribution</h3>
           <div className="decision-grid" style={{ marginTop: 10 }}>
-            <NumberField label="Term debt change" suffix={`${cur}, + draw / − repay`} value={d.finance.termDebtChange} step={10000} onChange={(v) => update((x) => void (x.finance.termDebtChange = v))} hint={`Outstanding ${money(view.balances.termDebt, cur)}. Lenders cap debt at ${config.finance.maxDebtToEbitda}× EBITDA.`} />
+            <NumberField label="Term debt change" suffix={`${cur}, + draw / − repay`} value={d.finance.termDebtChange} step={10000} onChange={(v) => update((x) => void (x.finance.termDebtChange = v))} hint={`Outstanding ${money(-view.balances.termDebt, cur)}. Lenders cap debt at ${config.finance.maxDebtToEbitda}× EBITDA.`} />
             <NumberField label="Equity issue" suffix={cur} value={d.finance.equityIssue} step={10000} min={0} onChange={(v) => update((x) => void (x.finance.equityIssue = v))} />
             <NumberField label="Dividend" suffix={cur} value={d.finance.dividend} step={10000} min={0} onChange={(v) => update((x) => void (x.finance.dividend = v))} />
             <NumberField label="Supplier payment terms" suffix="days" value={d.finance.payablesDays} min={15} max={120} onChange={(v) => update((x) => void (x.finance.payablesDays = v))} hint="Stretching payables frees cash but strains supplier relationships." />
           </div>
           <p className="small muted" style={{ marginTop: 10 }}>
             If cash falls below {money(config.finance.minimumCash, cur)}, the revolving facility (limit {money(config.finance.revolverLimit, cur)}) is drawn automatically; beyond that an emergency loan at a punitive rate. Repeated emergency funding ends in insolvency.
+            {config.finance.debtSchedule ? ` New term debt is repayable ${config.finance.debtSchedule.newDrawTermQuarters} quarters after it is drawn; voluntary repayments retire the earliest maturities first.` : ''}
           </p>
         </div>
       ) : null}
+      {section === 'finance' && view.debt ? (
+        <MaturityLadder tranches={view.debt.tranches} period={view.period} totalPeriods={view.totalPeriods} labelFor={(p) => quarterLabel(config.startYear, config.startQuarter, p)} cur={cur} />
+      ) : null}
+      {section === 'finance' ? <BudgetFields d={d} update={update} cur={cur} /> : null}
 
       {section === 'reasoning' ? <RegisterForm value={reg} onChange={setReg} category="integrated" predictionMetrics={PREDICTION_METRICS} /> : null}
       </fieldset>

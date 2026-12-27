@@ -1,0 +1,47 @@
+{
+  "base": "http://localhost:3101",
+  "startedAt": "2026-12-27T20:32:30.617Z",
+  "steps": [
+    {
+      "name": "participant starts a Halden practice run and sees the maturity ladder",
+      "ok": true,
+      "ms": 2470
+    },
+    {
+      "name": "sets a budget for quarter 1 and commits",
+      "ok": true,
+      "ms": 2237
+    },
+    {
+      "name": "statements show budget against actual, with the EBITDA variance reconciled",
+      "ok": true,
+      "ms": 731
+    },
+    {
+      "name": "before quarter 3 the ladder warns of the maturity; a new draw refinances it",
+      "ok": true,
+      "ms": 2405
+    },
+    {
+      "name": "no console errors",
+      "ok": true,
+      "ms": 0
+    }
+  ],
+  "axe": [
+    {
+      "page": "finance-decisions",
+      "violations": []
+    },
+    {
+      "page": "budget-variance",
+      "violations": []
+    }
+  ],
+  "consoleErrors": [],
+  "failures": [],
+  "ladderAtStart": "Matures\tFacilities\tAmount\nQ3 2027\tFacility A\t€200k\nQ2 2028\tFacility B\t€400k",
+  "varianceTable": "Line\tBudget\tActual\tVariance\tEffect\nRevenue\t€4,000,000\t€6,616,833\t+€2,616,833\tFavourable\nOperating costs\t€3,500,000\t€4,838,892\t+€1,338,892\tAdverse (costs above budget)\nEBITDA\t€500,000\t€1,777,941\t+€1,277,941\tFavourable\nClosing cash\t€1,300,000\t€2,032,660\t+€732,660\tFavourable",
+  "ladderAfterRefinance": "Matures\tFacilities\tAmount\nQ2 2028\tFacility B\t€400k\nQ3 2029 (after the simulation ends)\tDrawn Q3 2027\t€200k",
+  "finishedAt": "2026-12-27T20:32:38.538Z"
+}

@@ -197,6 +197,14 @@ export const haldenConfig: CoreConfig = {
     taxRate: 0.258,
     maxDebtToEbitda: 2.5,
     adminCostPerQuarter: 200000,
+    // Version 2: the opening term debt is two bank facilities with fixed maturities (G-05).
+    debtSchedule: {
+      tranches: [
+        { id: 'facility-a', label: 'Facility A', amount: 200000, maturesAt: 3 },
+        { id: 'facility-b', label: 'Facility B', amount: 400000, maturesAt: 6 },
+      ],
+      newDrawTermQuarters: 8,
+    },
   },
   economy: { demandIndex: 1, commodityIndex: 1, commodityVolatility: 0.02, wageInflation: 0.009 },
   events: [
@@ -268,7 +276,7 @@ export const haldenConfig: CoreConfig = {
 
 export const haldenMeta: ScenarioMeta = {
   id: 'core-halden',
-  version: 1,
+  version: 2,
   lab: 'core',
   title: 'Halden Advisory',
   subtitle: 'Growing a people-powered business without breaking it',
@@ -287,6 +295,8 @@ export const haldenMeta: ScenarioMeta = {
     'Plan workforce capacity given recruitment lags, ramp-up and turnover.',
     'Evaluate subcontracting as flexible capacity: its cost, quality and reliability trade-offs.',
     'Manage segment portfolio risk when one client segment contracts.',
+    'Plan for debt maturities: refinance before a facility falls due, within what the bank will lend against EBITDA.',
+    'Set a quarterly budget and explain the variance between budget and actual results.',
   ],
   participantBrief: [
     'Halden is an Amsterdam-based operations and transformation consultancy with 60 consultants, a small business-development team and a methods group.',

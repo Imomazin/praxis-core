@@ -206,6 +206,14 @@ export interface CoreConfig {
      * simply). A scenario assumption, not an estimate of any real firm's WACC.
      */
     capitalChargePerQuarter?: number;
+    /**
+     * Term debt maturities (G-05). Absent: term debt is a single balance, as in
+     * every scenario version published before this field existed. Present: the
+     * opening term debt is these tranches (they must sum to openingTermDebt);
+     * each is repaid from cash in the quarter it matures, and new draws become
+     * tranches maturing `newDrawTermQuarters` later.
+     */
+    debtSchedule?: DebtScheduleConfig;
   };
   /** subscription: base quarterly churn and recurring price unit. */
   subscription?: {
@@ -275,7 +283,30 @@ export interface CoreDecisions {
     equityIssue: number;
     dividend: number;
     payablesDays: number;
+    /** The board's budget for this quarter (G-05). Optional; it never changes the simulation, only what results are compared against. */
+    budget?: QuarterBudget;
   };
+}
+
+export interface QuarterBudget {
+  revenue: number;
+  ebitda: number;
+  closingCash: number;
+}
+
+export interface DebtScheduleConfig {
+  tranches: { id: string; label: string; amount: number; maturesAt: number }[];
+  newDrawTermQuarters: number;
+}
+
+export interface DebtTranche {
+  id: string;
+  label: string;
+  principal: number;
+  /** Repaid in this quarter (period number). */
+  maturesAt: number;
+  /** Period drawn (0 = before the simulation). */
+  drawnAt: number;
 }
 
 // ---------------------------------------------------------------------------
@@ -390,6 +421,13 @@ export interface PeriodRecord {
   events: string[];
   /** Instructor/participant-injected events applied this period (needed for exact replay). */
   injected: string[];
+  /** Present only with a debt schedule: what happened to term debt this quarter, and the closing tranches. */
+  debt?: {
+    matured: { id: string; label: string; amount: number }[];
+    drawn: { id: string; amount: number; maturesAt: number } | null;
+    repaid: { id: string; amount: number }[];
+    closing: DebtTranche[];
+  };
   competitorView: { id: string; name: string; avgPrice: number; shareEstimate: number; posture: string }[];
   /** Shared-market quarters only: this team's offer and sales, and estimates of rival teams. */
   market?: {
@@ -456,6 +494,8 @@ export interface CoreState {
   consecutiveEmergency: number;
   sustainability: number;
   events: EventState;
+  /** Present only when the scenario has a debt schedule. */
+  debt?: { tranches: DebtTranche[]; nextSeq: number };
   lastDecisions: CoreDecisions;
   lastMetrics: Record<string, number>;
   history: PeriodRecord[];

@@ -37,6 +37,7 @@ import type {
   ProductConfig,
   SegmentOutcome,
   WorkforcePool,
+  QuarterBudget,
 } from './types';
 
 export const POOLS: WorkforcePool[] = ['operations', 'sales', 'rnd', 'support'];
@@ -192,6 +193,12 @@ export function initCoreState(
     lastMetrics: {},
     history: [],
   };
+  const ds = config.finance.debtSchedule;
+  if (ds) {
+    const total = sum(ds.tranches.map((x) => x.amount));
+    if (Math.abs(total - config.finance.openingTermDebt) > 0.5) throw new Error(`Debt schedule tranches total ${total}, but opening term debt is ${config.finance.openingTermDebt}.`);
+    state.debt = { tranches: ds.tranches.map((x) => ({ id: x.id, label: x.label, principal: x.amount, maturesAt: x.maturesAt, drawnAt: 0 })), nextSeq: 1 };
+  }
   state.lastDecisions = defaultDecisions(config, state);
   state.lastMetrics = { period: 0 };
   if (mts) {
@@ -318,6 +325,11 @@ export function sanitiseDecisions(config: CoreConfig, state: CoreState, d: CoreD
   out.finance.equityIssue = nn(out.finance.equityIssue, 0, 1e10, 0);
   out.finance.dividend = nn(out.finance.dividend, 0, 1e10, 0);
   out.finance.payablesDays = nn(out.finance.payablesDays, 15, 120, 45);
+  // A budget is kept only when given, so decisions without one replay unchanged.
+  const bud = out.finance.budget as Partial<QuarterBudget> | undefined | null;
+  if (bud && typeof bud === 'object') {
+    out.finance.budget = { revenue: nn(bud.revenue, 0, 1e12, 0), ebitda: nn(bud.ebitda, -1e12, 1e12, 0), closingCash: nn(bud.closingCash, -1e12, 1e12, 0) };
+  } else delete out.finance.budget;
   return out;
 }
 
@@ -1449,6 +1461,22 @@ export function stepCore(config: CoreConfig, prev: CoreState, rawDecisions: Core
     (-prev.balances.termDebt * (rate + fin.termSpread) + -prev.balances.revolver * (rate + fin.revolverSpread) + -prev.balances.emergencyLoan * fin.emergencyRate) / 4;
   L.move('Interest', 'interest', 'cash', interest, 'operating', 'Interest paid');
 
+  // Term debt maturities (debt schedule only): repaid from cash before any new borrowing, so a
+  // maturity wall becomes a cash call that the revolver and then the emergency bridge must cover.
+  const debtNow = s.debt;
+  const debtLog = debtNow ? { matured: [] as { id: string; label: string; amount: number }[], drawn: null as { id: string; amount: number; maturesAt: number } | null, repaid: [] as { id: string; amount: number }[] } : null;
+  if (debtNow && debtLog) {
+    for (const tr of debtNow.tranches.filter((x) => x.maturesAt <= t)) {
+      L.move(`Term debt matured (${tr.label})`, 'termDebt', 'cash', tr.principal, 'financing', 'Term debt repaid at maturity');
+      debtLog.matured.push({ id: tr.id, label: tr.label, amount: tr.principal });
+    }
+    debtNow.tranches = debtNow.tranches.filter((x) => x.maturesAt > t);
+    if (debtLog.matured.length) {
+      const total = sum(debtLog.matured.map((x) => x.amount));
+      notices.push({ period: t, title: 'Term debt matured', body: `${fmt(total)} of term debt fell due and was repaid from cash. Draw new term debt to refinance, if the bank's limit allows; otherwise the revolver covers any shortfall.`, tone: 'warning', source: 'Finance' });
+    }
+  }
+
   // Financing decisions
   const trailingEbitda = sum(s.history.slice(-3).map((h) => h.statements.income.ebitda));
   const annualisedEbitda = s.history.length ? (trailingEbitda / Math.min(3, s.history.length)) * 4 : fin.openingCash * 0.4;
@@ -1457,6 +1485,12 @@ export function stepCore(config: CoreConfig, prev: CoreState, rawDecisions: Core
     const headroom = Math.max(0, maxDebt + L.balances.termDebt);
     const approved = Math.min(d.finance.termDebtChange, headroom);
     L.move('Term debt drawn', 'cash', 'termDebt', approved, 'financing', 'Term debt drawn');
+    if (debtNow && debtLog && approved > 0) {
+      const id = `T${debtNow.nextSeq++}`;
+      const maturesAt = t + Math.max(1, Math.round(fin.debtSchedule!.newDrawTermQuarters));
+      debtNow.tranches.push({ id, label: `Drawn ${periodLabel(config, t)}`, principal: approved, maturesAt, drawnAt: t });
+      debtLog.drawn = { id, amount: approved, maturesAt };
+    }
     if (approved < d.finance.termDebtChange - 1) {
       notices.push({
         period: t,
@@ -1469,6 +1503,18 @@ export function stepCore(config: CoreConfig, prev: CoreState, rawDecisions: Core
   } else if (d.finance.termDebtChange < 0) {
     const repay = Math.min(-d.finance.termDebtChange, -L.balances.termDebt, Math.max(0, L.balances.cash - fin.minimumCash));
     L.move('Term debt repaid', 'termDebt', 'cash', repay, 'financing', 'Term debt repaid');
+    if (debtNow && debtLog) {
+      // Voluntary repayment retires the earliest-maturing tranches first.
+      let left = repay;
+      for (const tr of [...debtNow.tranches].sort((a, b) => a.maturesAt - b.maturesAt || a.id.localeCompare(b.id))) {
+        if (left <= 0) break;
+        const x = Math.min(left, tr.principal);
+        tr.principal -= x;
+        left -= x;
+        if (x > 0) debtLog.repaid.push({ id: tr.id, amount: x });
+      }
+      debtNow.tranches = debtNow.tranches.filter((x) => x.principal > 1e-6);
+    }
   }
   if (d.finance.equityIssue > 0) {
     L.move('Equity issued (net of 4% costs)', 'cash', 'shareCapital', d.finance.equityIssue * 0.96, 'financing', 'Equity issued');
@@ -1650,6 +1696,7 @@ export function stepCore(config: CoreConfig, prev: CoreState, rawDecisions: Core
     injected: opts.injectEvents ?? [],
     competitorView,
     ...(market ? { market } : {}),
+    ...(debtNow && debtLog ? { debt: { ...debtLog, closing: debtNow.tranches.map((x) => ({ ...x })) } } : {}),
     operations: {
       capacityUnits,
       effectiveCapacity,
