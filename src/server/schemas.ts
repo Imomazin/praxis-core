@@ -1,5 +1,6 @@
 /** Request schemas for the HTTP API (validated at the boundary). */
 import { z } from 'zod';
+import { criterionScoresSchema, rubricSchema } from '@/lib/rubric';
 
 export const difficulty = z.enum(['foundation', 'intermediate', 'advanced', 'executive']);
 
@@ -69,7 +70,10 @@ export const markBody = z.object({
   sessionId: z.string().uuid(),
   stage: z.enum(['first', 'second', 'agreed']),
   // One decimal place at most, 0..100.
-  mark: z.number().min(0).max(100).refine((v) => Math.round(v * 10) === v * 10, 'Use at most one decimal place.'),
+  mark: z.number().min(0).max(100).refine((v) => Math.round(v * 10) === v * 10, 'Use at most one decimal place.').optional(),
+  /** Criterion scores when the assignment has a rubric; the server computes the mark from them. */
+  criteria: criterionScoresSchema.optional(),
   feedback: z.string().max(4000).optional(),
   note: z.string().max(4000).optional(),
 });
+export const rubricBody = z.object({ rubric: rubricSchema.nullable() });

@@ -203,3 +203,14 @@
 .fin-results > div { border: 1px solid var(--rule); border-radius: 8px; padding: var(--s-3); }
 .fin-results dt { font-size: 12.5px; color: var(--ink-3); }
 .fin-results dd { margin: 0; font-family: var(--font-mono); font-size: 20px; font-variant-numeric: tabular-nums; }
+
+/* Marking rubrics (G-09) */
+.rb-table { width: 100%; border-collapse: collapse; }
+.rb-table th, .rb-table td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+.rb-table thead th { font-weight: 600; color: var(--ink-2); }
+.rb-table tbody th { font-weight: 500; }
+.rb-table .num { text-align: right; font-variant-numeric: tabular-nums; }
+.rb-line { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; }
+.rb-crit-edit { padding: 10px 12px; border: 1px solid var(--rule); border-radius: 8px; }
+.rb-warn { color: var(--warn); font-weight: 600; }
+.rb-issues { margin: 0; padding-left: 18px; color: var(--warn); }

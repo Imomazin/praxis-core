@@ -21,6 +21,7 @@ import { badRequest, conflict, notFound } from './errors';
 import { audit } from './audit';
 import { hasOrgRole, type Actor } from './auth';
 import { examEvidence } from './exams';
+import { levelFor, outcomeAttainment, scoresProblem, weightedMark, type CriterionScores, type Rubric } from '@/lib/rubric';
 
 export interface MarkingPolicy {
   secondMarking: boolean;
@@ -37,6 +38,7 @@ interface AssignmentRow {
   title: string;
   mode: string;
   marking: MarkingPolicy;
+  rubric: Rubric | null;
   marks_released_at: string | null;
 }
 interface MarkRow {
@@ -49,6 +51,7 @@ interface MarkRow {
   feedback: string | null;
   note: string | null;
   suggested: string | null;
+  criteria: CriterionScores | null;
   created_at: string;
 }
 
@@ -57,7 +60,7 @@ const isApprover = (actor: Actor, orgId: string) => hasOrgRole(actor, orgId, ['a
 
 async function assignmentFor(actor: Actor, assignmentId: string, db?: Parameters<typeof one>[2]) {
   if (!/^[0-9a-f-]{36}$/i.test(assignmentId)) throw notFound('Assignment not found.');
-  const a = await one<AssignmentRow>(`select id, organisation_id, cohort_id, title, mode, marking, marks_released_at from assignments where id = $1${db ? ' for update' : ''}`, [assignmentId], db);
+  const a = await one<AssignmentRow>(`select id, organisation_id, cohort_id, title, mode, marking, rubric, marks_released_at from assignments where id = $1${db ? ' for update' : ''}`, [assignmentId], db);
   if (!a || !isMarker(actor, a.organisation_id)) throw notFound('Assignment not found.');
   if (await one("select 1 from cohort_members where cohort_id = $1 and user_id = $2 and role = 'participant'", [a.cohort_id, actor.userId], db)) throw notFound('Assignment not found.');
   return a;
@@ -75,7 +78,7 @@ function viewMarks(rows: MarkRow[], policy: MarkingPolicy, viewerId: string | nu
   const bothIn = Boolean(first && (second || !policy.secondMarking));
   const show = (m: MarkRow | null) =>
     m && (bothIn || viewerId === null || m.marker_id === viewerId)
-      ? { mark: Number(m.mark), by: m.marker_name ?? 'Former marker', yours: m.marker_id === viewerId, note: m.note, at: m.created_at }
+      ? { mark: Number(m.mark), by: m.marker_name ?? 'Former marker', yours: m.marker_id === viewerId, note: m.note, at: m.created_at, criteria: m.criteria }
       : m
         ? { hidden: true as const, yours: false }
         : null;
@@ -83,7 +86,7 @@ function viewMarks(rows: MarkRow[], policy: MarkingPolicy, viewerId: string | nu
   return {
     first: show(first),
     second: policy.secondMarking ? show(second) : null,
-    agreed: agreed ? { mark: Number(agreed.mark), by: agreed.marker_name ?? 'Former marker', feedback: agreed.feedback, note: agreed.note, at: agreed.created_at } : null,
+    agreed: agreed ? { mark: Number(agreed.mark), by: agreed.marker_name ?? 'Former marker', feedback: agreed.feedback, note: agreed.note, at: agreed.created_at, criteria: agreed.criteria } : null,
     gap: bothIn ? gap : null,
     needsRationale: bothIn && gap !== null && gap > policy.threshold,
     firstMarkerId: first?.marker_id ?? null,
@@ -103,7 +106,7 @@ export async function markingSheet(actor: Actor, assignmentId: string) {
     [a.id], c,
   );
     const marks = await q<MarkRow>(
-      `select m.id, m.session_id, m.stage, m.marker_id, u.full_name as marker_name, m.mark, m.feedback, m.note, m.suggested, m.created_at::text
+      `select m.id, m.session_id, m.stage, m.marker_id, u.full_name as marker_name, m.mark, m.feedback, m.note, m.suggested, m.criteria, m.created_at::text
        from assessment_marks m left join users u on u.id = m.marker_id where m.assignment_id = $1`,
       [a.id], c,
     );
@@ -142,7 +145,19 @@ export async function markingSheet(actor: Actor, assignmentId: string) {
     };
   });
   const ready = rows.filter((r) => r.agreed).length;
+  // Assurance of learning: attainment per learning outcome across agreed rubric marks.
+  const agreedScores = rows.map((r) => r.agreed?.criteria).filter((c): c is CriterionScores => Boolean(c));
+  const outcomes = a.rubric && agreedScores.length
+    ? a.rubric.outcomes.map((o) => {
+        const xs = agreedScores.map((c) => outcomeAttainment(a.rubric!, c).find((x) => x.outcome.id === o.id)!.score);
+        const mean = Math.round((xs.reduce((p, q2) => p + q2, 0) / xs.length) * 10) / 10;
+        const lowest = [...a.rubric!.levels].sort((l1, l2) => l1.min - l2.min)[0];
+        return { id: o.id, code: o.code, text: o.text, mean, level: levelFor(a.rubric!, mean)?.label ?? null, n: xs.length, lowestLevel: lowest.label, inLowest: xs.filter((x) => levelFor(a.rubric!, x)?.label === lowest.label).length };
+      })
+    : [];
   return {
+    rubric: a.rubric,
+    outcomes,
     assignment: { id: a.id, cohortId: a.cohort_id, title: a.title, policy: a.marking, releasedAt: a.marks_released_at ? new Date(a.marks_released_at).toISOString() : null },
     rows,
     ready,
@@ -166,7 +181,20 @@ export async function setMarkingPolicy(actor: Actor, assignmentId: string, input
   });
 }
 
-export async function recordMark(actor: Actor, assignmentId: string, input: { sessionId: string; stage: MarkStage; mark: number; feedback?: string; note?: string }) {
+/** The assignment's rubric (or null for unstructured marks). Administrators only, before the first mark. */
+export async function setRubric(actor: Actor, assignmentId: string, rubric: Rubric | null) {
+  return tx(async (c) => {
+    const a = await assignmentFor(actor, assignmentId, c);
+    if (!isApprover(actor, a.organisation_id)) throw notFound('Assignment not found.');
+    if (a.marks_released_at) throw conflict('Marks for this assignment have been released; the rubric can no longer change.');
+    if (await one('select 1 from assessment_marks where assignment_id = $1 limit 1', [a.id], c)) throw conflict('The rubric is locked after the first mark is recorded, so every mark uses the same rubric.');
+    await c.query('update assignments set rubric = $2 where id = $1', [a.id, rubric ? JSON.stringify(rubric) : null]);
+    await audit({ organisationId: a.organisation_id, actorUserId: actor.userId, action: 'marking.rubric', entityType: 'assignment', entityId: a.id, detail: rubric ? { criteria: rubric.criteria.length, outcomes: rubric.outcomes.length } : { cleared: true } }, c);
+    return { ok: true };
+  });
+}
+
+export async function recordMark(actor: Actor, assignmentId: string, input: { sessionId: string; stage: MarkStage; mark?: number; criteria?: CriterionScores; feedback?: string; note?: string }) {
   return tx(async (c) => {
     const a = await assignmentFor(actor, assignmentId, c);
     // assignmentFor locks the assignment before reading release status or policy.
@@ -175,7 +203,7 @@ export async function recordMark(actor: Actor, assignmentId: string, input: { se
     if (!run) throw notFound('That run is not part of this assignment.');
     if (run.status === 'active') throw conflict('Runs are marked after they finish.');
     const marks = await q<MarkRow>(
-      `select m.id, m.session_id, m.stage, m.marker_id, null as marker_name, m.mark, m.feedback, m.note, m.suggested, m.created_at::text
+      `select m.id, m.session_id, m.stage, m.marker_id, null as marker_name, m.mark, m.feedback, m.note, m.suggested, m.criteria, m.created_at::text
          from assessment_marks m where m.session_id = $1`,
       [run.id],
       c,
@@ -194,15 +222,29 @@ export async function recordMark(actor: Actor, assignmentId: string, input: { se
       if (a.marking.secondMarking && !has('second')) throw conflict('This assignment needs a second mark before the agreed mark.');
       if (v.needsRationale && !input.note?.trim()) throw badRequest(`The first and second marks differ by more than ${a.marking.threshold}. Record the moderation rationale with the agreed mark.`);
     }
+    // With a rubric the mark is the weighted sum of criterion scores, computed here; a typed total is not accepted.
+    let mark: number;
+    let criteria: CriterionScores | null = null;
+    if (a.rubric) {
+      if (!input.criteria) throw badRequest('This assignment is marked against a rubric: score each criterion.');
+      const problem = scoresProblem(a.rubric, input.criteria);
+      if (problem) throw badRequest(problem);
+      criteria = input.criteria;
+      mark = weightedMark(a.rubric, criteria);
+    } else {
+      if (input.criteria) throw badRequest('This assignment has no rubric; record a single mark.');
+      if (typeof input.mark !== 'number') throw badRequest('Record a mark from 0 to 100.');
+      mark = input.mark;
+    }
     const suggested = await one<{ s: string | null }>("select (result->>'weightedScore') as s from sim_assessments where session_id = $1 order by created_at desc limit 1", [run.id], c);
     await c.query(
-      `insert into assessment_marks (organisation_id, assignment_id, session_id, stage, marker_id, mark, feedback, note, suggested)
-       values ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
-      [a.organisation_id, a.id, run.id, input.stage, actor.userId, input.mark, input.stage === 'agreed' ? input.feedback?.trim() || null : null, input.note?.trim() || null, suggested?.s ?? null],
+      `insert into assessment_marks (organisation_id, assignment_id, session_id, stage, marker_id, mark, feedback, note, suggested, criteria)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
+      [a.organisation_id, a.id, run.id, input.stage, actor.userId, mark, input.stage === 'agreed' ? input.feedback?.trim() || null : null, input.note?.trim() || null, suggested?.s ?? null, criteria ? JSON.stringify(criteria) : null],
     );
     // The audit log records that a mark was entered, not the mark itself.
     await audit({ organisationId: a.organisation_id, actorUserId: actor.userId, action: `mark.${input.stage}`, entityType: 'sim_session', entityId: run.id, detail: { assignmentId: a.id } }, c);
-    return { ok: true };
+    return { ok: true, mark };
   });
 }
 
@@ -230,11 +272,21 @@ export async function releaseMarks(actor: Actor, assignmentId: string) {
 /** What a participant may see: the agreed mark and feedback, only after release. */
 export async function releasedMark(sessionId: string, assignmentId: string | null) {
   if (!assignmentId) return null;
-  const a = await one<{ marks_released_at: string | null }>('select marks_released_at from assignments where id = $1', [assignmentId]);
+  const a = await one<{ marks_released_at: string | null; rubric: Rubric | null }>('select marks_released_at, rubric from assignments where id = $1', [assignmentId]);
   if (!a?.marks_released_at) return null;
-  const m = await one<{ mark: string; feedback: string | null }>(
-    "select mark, feedback from assessment_marks where session_id = $1 and stage = 'agreed' order by created_at desc limit 1",
+  const m = await one<{ mark: string; feedback: string | null; criteria: CriterionScores | null }>(
+    "select mark, feedback, criteria from assessment_marks where session_id = $1 and stage = 'agreed' order by created_at desc limit 1",
     [sessionId],
   );
-  return m ? { mark: Number(m.mark), feedback: m.feedback, releasedAt: new Date(a.marks_released_at).toISOString() } : null;
+  if (!m) return null;
+  const r = a.rubric;
+  // Only the agreed criterion scores reach the participant: never first or second marks, notes or rationale.
+  const breakdown = r && m.criteria
+    ? {
+        title: r.title,
+        criteria: r.criteria.map((c) => ({ id: c.id, title: c.title, description: c.description, weight: c.weight, score: m.criteria![c.id], level: levelFor(r, m.criteria![c.id])?.label ?? null, outcomes: c.outcomes.map((o) => r.outcomes.find((x) => x.id === o)?.code ?? o) })),
+        outcomes: outcomeAttainment(r, m.criteria).map((x) => ({ code: x.outcome.code, text: x.outcome.text, score: x.score, level: levelFor(r, x.score)?.label ?? null })),
+      }
+    : null;
+  return { mark: Number(m.mark), feedback: m.feedback, releasedAt: new Date(a.marks_released_at).toISOString(), breakdown };
 }

@@ -69,7 +69,12 @@ export default async function DebriefPage({ params }: { params: Promise<{ id: st
   );
 }
 
-function OfficialMark({ mark }: { mark: { mark: number; feedback: string | null; releasedAt: string } }) {
+type Breakdown = {
+  title: string;
+  criteria: { id: string; title: string; description: string; weight: number; score: number; level: string | null; outcomes: string[] }[];
+  outcomes: { code: string; text: string; score: number; level: string | null }[];
+};
+function OfficialMark({ mark }: { mark: { mark: number; feedback: string | null; releasedAt: string; breakdown?: Breakdown | null } }) {
   return (
     <div className="wrap" style={{ paddingTop: 24 }}>
       <section className="panel stack" aria-labelledby="official-mark-h">
@@ -83,6 +88,52 @@ function OfficialMark({ mark }: { mark: { mark: number; feedback: string | null;
           {mark.mark} <span className="small muted">/ 100</span>
         </p>
         {mark.feedback ? <p className="measure" style={{ whiteSpace: 'pre-wrap' }}>{mark.feedback}</p> : null}
+        {mark.breakdown ? (
+          <div className="grid-2" style={{ alignItems: 'start', gap: 24 }}>
+            <table className="rb-table small">
+              <caption className="small" style={{ textAlign: 'left', fontWeight: 600 }}>By criterion</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Criterion</th>
+                  <th scope="col" className="num">Weight</th>
+                  <th scope="col" className="num">Score</th>
+                  <th scope="col">Level</th>
+                </tr>
+              </thead>
+              <tbody>
+                {mark.breakdown.criteria.map((c) => (
+                  <tr key={c.id}>
+                    <th scope="row" title={c.description}>{c.title}</th>
+                    <td className="num">{c.weight}%</td>
+                    <td className="num">{c.score}</td>
+                    <td>{c.level ?? '—'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <table className="rb-table small">
+              <caption className="small" style={{ textAlign: 'left', fontWeight: 600 }}>By learning outcome</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Outcome</th>
+                  <th scope="col" className="num">Score</th>
+                  <th scope="col">Level</th>
+                </tr>
+              </thead>
+              <tbody>
+                {mark.breakdown.outcomes.map((o) => (
+                  <tr key={o.code}>
+                    <th scope="row">
+                      {o.code} <span className="tiny muted" style={{ fontWeight: 400 }}>{o.text}</span>
+                    </th>
+                    <td className="num">{o.score}</td>
+                    <td>{o.level ?? '—'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : null}
         <p className="tiny muted">Agreed by your markers and released by your institution. The suggested scores further down come from the simulation&rsquo;s rules and are not your mark.</p>
       </section>
     </div>

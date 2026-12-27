@@ -11,6 +11,7 @@ export const REQUIRED_MIGRATIONS = [
   '0004_capstone_market.sql',
   '0005_assessment_moderation.sql',
   '0006_board_examinations.sql',
+  '0007_marking_rubrics.sql',
 ] as const;
 
 export type DatabaseStatus = 'connected' | 'not-configured' | 'unreachable';

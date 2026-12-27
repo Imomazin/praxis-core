@@ -362,6 +362,67 @@ describe.skipIf(!safe)('platform (database)', () => {
     });
   });
 
+  describe('marking rubrics aligned with learning outcomes', () => {
+    it('computes marks from criterion scores, locks the rubric at the first mark and releases only agreed criterion scores', async () => {
+      const { capstoneRubricTemplate } = await import('@/lib/rubric');
+      const admin = await newUser('Rui');
+      const marker = await newUser('Sol');
+      const p1 = await newUser('Tam');
+      const inst = await cohorts.createInstitution(admin.actor, { name: 'Rubric Institute' });
+      const aAdmin = inst.actor!;
+      await db.q("insert into memberships (user_id, organisation_id, role_id) select $1, $2, id from roles where key = 'facilitator'", [marker.actor.userId, inst.id]);
+      const aMarker = (await auth.loadActor(marker.actor.userId))!;
+      const cohort = await cohorts.createCohort(aAdmin, { organisationId: inst.id, name: 'Rubric cohort' });
+      const asg = await cohorts.createAssignment(aAdmin, cohort.id, { scenarioKey: 'pi-northbridge', difficulty: 'foundation', mode: 'individual', seed: 4 });
+      await cohorts.joinCohort(p1.actor, { joinCode: cohort.join_code });
+      const pa = (await auth.loadActor(p1.actor.userId))!;
+      const { id } = await runs.createRun(pa, { assignmentId: asg.id });
+      for (let p = 1; ; p++) {
+        const g = await runs.getRun(pa, id);
+        if (g.run.status !== 'active') break;
+        await runs.submitPeriod(pa, id, { period: p, decisions: g.draft, register: [], idempotencyKey: `rb-${id}-${p}` });
+      }
+      const rubric = capstoneRubricTemplate();
+      // Only an administrator sets the rubric.
+      await expect(marking.setRubric(aMarker, asg.id, rubric)).rejects.toMatchObject({ status: 404 });
+      await expect(marking.setRubric(pa, asg.id, rubric)).rejects.toMatchObject({ status: 404 });
+      await marking.setRubric(aAdmin, asg.id, rubric);
+      expect((await marking.markingSheet(aMarker, asg.id)).rubric).toMatchObject({ title: rubric.title });
+      // With a rubric, a typed total is refused and every criterion must be scored.
+      await expect(marking.recordMark(aMarker, asg.id, { sessionId: id, stage: 'first', mark: 90 })).rejects.toMatchObject({ status: 400 });
+      const full = { performance: 40, strategy: 70, finance: 55.5, uncertainty: 62, stakeholders: 81, reflection: 49 };
+      const { reflection: _r, ...partial } = full;
+      await expect(marking.recordMark(aMarker, asg.id, { sessionId: id, stage: 'first', criteria: partial })).rejects.toMatchObject({ status: 400 });
+      await expect(marking.recordMark(aMarker, asg.id, { sessionId: id, stage: 'first', criteria: { ...full, extra: 100 } })).rejects.toMatchObject({ status: 400 });
+      // A mark sent alongside criterion scores is ignored: the server computes it.
+      const r = await marking.recordMark(aMarker, asg.id, { sessionId: id, stage: 'first', criteria: full, mark: 99 });
+      expect(r.mark).toBe(60.6);
+      // The rubric is now locked.
+      await expect(marking.setRubric(aAdmin, asg.id, null)).rejects.toMatchObject({ status: 409 });
+      await expect(db.q("update assessment_marks set criteria = '{}'::jsonb")).rejects.toThrow(/immutable/);
+      const agreed = { performance: 45, strategy: 70, finance: 60, uncertainty: 62, stakeholders: 81, reflection: 55 };
+      await marking.recordMark(aAdmin, asg.id, { sessionId: id, stage: 'agreed', criteria: agreed, feedback: 'Solid reading of the accounts.', note: 'INTERNAL-RB' });
+      const sheet = await marking.markingSheet(aAdmin, asg.id);
+      expect(sheet.rows[0]).toMatchObject({ first: { mark: 60.6, criteria: full }, agreed: { criteria: agreed } });
+      expect(sheet.outcomes.map((o) => o.code)).toEqual(['LO1', 'LO2', 'LO3', 'LO4']);
+      expect(sheet.outcomes.find((o) => o.code === 'LO2')).toMatchObject({ mean: 60, level: 'Good', n: 1, inLowest: 0 });
+      expect((await runs.debrief(pa, id)).officialMark).toBeNull();
+      await marking.releaseMarks(aAdmin, asg.id);
+      const official = (await runs.debrief(pa, id)).officialMark!;
+      const expected = Math.round((45 * 15 + 70 * 20 + 60 * 20 + 62 * 20 + 81 * 15 + 55 * 10) / 10) / 10;
+      expect(official.mark).toBe(expected);
+      expect(official.breakdown!.criteria.find((c) => c.id === 'finance')).toMatchObject({ score: 60, weight: 20, level: 'Good', outcomes: ['LO2'] });
+      expect(official.breakdown!.outcomes.map((o) => o.code)).toEqual(['LO1', 'LO2', 'LO3', 'LO4']);
+      // Only the agreed scores reach the participant: never the first mark's scores or internal notes.
+      const shown = JSON.stringify(await runs.debrief(pa, id));
+      expect(shown).not.toContain('INTERNAL-RB');
+      expect(shown).not.toContain('55.5');
+      const audit = await db.q<{ action: string; detail: unknown }>("select action, detail from audit_log where organisation_id = $1 and action in ('marking.rubric', 'mark.first', 'mark.agreed')", [inst.id]);
+      expect(audit.map((x) => x.action).sort()).toEqual(['mark.agreed', 'mark.first', 'marking.rubric']);
+      expect(JSON.stringify(audit)).not.toMatch(/"finance":|60\.6/);
+    });
+  });
+
   describe('individual board examination', () => {
     it('gives each team member their own paper on the team results, keeps keys server-side until release and freezes submissions', async () => {
       const fac = await newUser('Ines');

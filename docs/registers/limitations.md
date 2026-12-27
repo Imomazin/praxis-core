@@ -11,11 +11,11 @@
 - **Deployment:**
   - Not verified. The deployed hosts and the `ambidexters.com` domains were not reachable from the build environment.
   - The repository appears linked to two Vercel projects (one named `lumina-simulation-core`). This must be resolved before any deployment, so that Lumina ONE is not affected.
-- **Neon:** production has migrations 0001–0005 (PR 9, 23 December 2026). Migration 0006 (board examinations) is on the staging branch (27 December 2026), not production.
+- **Neon:** production has migrations 0001–0005 (PR 9, 23 December 2026). Migration 0006 (board examinations) is on the staging branch (27 December 2026), not production. Migration 0007 (rubrics) is on the local database only.
 - **Not yet measured:** Core Web Vitals and manual screen-reader testing.
 
 - **OPERATIONS:** Saved runs and cohorts are supported. Team editing and moderated assessment are not. All three illustrative scenarios share a single-product assembly model. No age-dependent backlogs, food expiry, multi-product BOM, revenue accounting or validated lifecycle carbon inventory. Export the JSON before leaving the page.
-- **Marking (ADR 0010):** administrators appoint existing accounts as facilitators (PR 9); there is no invitation flow or assignment-scoped marker role. Released marks are not in the CSV export. No grade bands, per-dimension marks, extensions or late penalties.
+- **Marking (ADR 0010):** administrators appoint existing accounts as facilitators (PR 9); there is no invitation flow or assignment-scoped marker role. Released marks are not in the CSV export. No extensions or late penalties.
 - **Capstone (Kestrel):**
   - Shared markets (ADR 0008): the market size is fixed when the first round clears, so late teams cannot join. A failed team leaves without the market being resized. Previews assume rivals repeat their last offer, and branches hold rivals fixed (open loop).
   - Previews cover one quarter and use a generic reference-class prior for initiatives. Branches are open-loop and change board decisions only. There is no attribution or luck analysis.
@@ -31,3 +31,4 @@
   - No multi-site network or 3D world.
   - Emission factors are illustrative (see `docs/scenarios/operations-institutional.md`).
 - **Board examination (ADR 0011):** open book, with no time limit or invigilation. CORE and CAPSTONE runs only. The question set is fixed per engine version. Team members are examined individually, but the official mark is per run.
+- **Rubrics (ADR 0012):** one rubric per assignment; no shared library or versioning; level descriptors per level, not per criterion; the template's outcomes and bands are placeholders, not an institutional standard.

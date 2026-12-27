@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { pageActor, load } from '@/server/pages';
 import { markingSheet } from '@/server/marking';
-import { MarkingPolicyForm, MarkRowForm, ReleaseMarks, type MarkingRow } from '@/components/Marking';
+import { MarkingPolicyForm, MarkRowForm, ReleaseMarks, RubricPanel, type MarkingRow } from '@/components/Marking';
 import { dateTime } from '@/lib/format';
 
 export const dynamic = 'force-dynamic';
@@ -56,6 +56,48 @@ export default async function MarkingPage({ params }: { params: Promise<{ id: st
         </div>
       </section>
 
+      <section className="section-tight grid-2" style={{ alignItems: 'start' }}>
+        <div className="panel stack">
+          <h2 style={{ fontSize: 18 }}>Rubric and learning outcomes</h2>
+          <RubricPanel assignmentId={s.assignment.id} rubric={s.rubric} editable={!s.policyLocked && s.isApprover && !released} />
+        </div>
+        <div className="panel stack">
+          <h2 style={{ fontSize: 18 }}>Outcome attainment</h2>
+          {s.rubric ? (
+            s.outcomes.length ? (
+              <>
+                <table className="rb-table small">
+                  <caption className="sr-only">Mean agreed attainment per learning outcome</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">Outcome</th>
+                      <th scope="col" className="num">Mean</th>
+                      <th scope="col">Level</th>
+                      <th scope="col" className="num">In lowest level</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {s.outcomes.map((o) => (
+                      <tr key={o.id}>
+                        <th scope="row" title={o.text}>{o.code}</th>
+                        <td className="num">{o.mean}</td>
+                        <td>{o.level ?? '—'}</td>
+                        <td className="num" title={o.lowestLevel}>{o.inLowest} of {o.n}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                <p className="tiny muted">From agreed marks only ({s.outcomes[0].n} run{s.outcomes[0].n === 1 ? '' : 's'}). Evidence for module review, not an accreditation claim.</p>
+              </>
+            ) : (
+              <p className="small muted">Appears once runs have agreed marks.</p>
+            )
+          ) : (
+            <p className="small muted">Add a rubric with learning outcomes to report attainment per outcome.</p>
+          )}
+        </div>
+      </section>
+
       <section className="section-tight stack-lg">
         <h2>Runs</h2>
         {s.rows.length ? (
@@ -79,7 +121,7 @@ export default async function MarkingPage({ params }: { params: Promise<{ id: st
                   </p>
                   {s.assignment.policy.exam ? <ExamEvidence exams={(r as MarkingRow).exams ?? []} finished={r.finished} /> : null}
                 </div>
-                <MarkRowForm key={`${r.sessionId}-${r.stage}`} assignmentId={s.assignment.id} row={r as MarkingRow} released={released} secondMarking={s.assignment.policy.secondMarking} threshold={s.assignment.policy.threshold} />
+                <MarkRowForm key={r.sessionId} assignmentId={s.assignment.id} row={r as MarkingRow} released={released} secondMarking={s.assignment.policy.secondMarking} threshold={s.assignment.policy.threshold} rubric={s.rubric} />
               </li>
             ))}
           </ul>
