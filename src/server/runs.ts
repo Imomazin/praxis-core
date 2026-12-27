@@ -42,6 +42,7 @@ import { assertNever } from '@/engine/registry';
 import { confidenceBand, stepCapstone } from '@/engine/capstone/model';
 import { previewCapstone, capstoneCounterfactual, type CapstoneBranchInput } from '@/engine/capstone/analysis';
 import { releasedMark } from './marking';
+import { draftSections, recordContribution } from './contributions';
 import { rightsOf, draftUnderRights, commitUnderRights } from './rights';
 import { joinMarket, marketContexts, marketStatus, previewMarket, submitToMarket } from './markets';
 
@@ -109,7 +110,7 @@ export async function loadRun(actor: Actor, runId: string, opts: { lock?: boolea
   return { run, access };
 }
 
-const isParticipant = (a: Access) => a === 'owner' || a === 'team';
+export const isParticipant = (a: Access) => a === 'owner' || a === 'team';
 
 // ---------------------------------------------------------------------------
 // Creation
@@ -378,6 +379,11 @@ export async function saveDraft(actor: Actor, runId: string, input: { decisions:
     } else if (run.row_version !== input.expectedRowVersion) {
       throw conflict('Someone else changed these decisions. Reload to see the latest version.', { rowVersion: run.row_version });
     }
+    if (run.team_id) {
+      const version = await getScenarioVersion(run.scenario_version_id, c);
+      const before = run.draft ?? defaultsFor(run.lab, version.config, run.state);
+      await recordContribution(c, run, actor.userId, run.current_period + 1, 'draft', draftSections(run.lab, before, decisions, run.draft_register ?? [], register ?? []));
+    }
     const r = await one<{ row_version: number; draft_updated_at: string }>(
       `update sim_sessions set draft = $2, draft_register = $3, draft_updated_by = $4, draft_updated_at = now(), row_version = row_version + 1, updated_at = now()
         where id = $1 returning row_version, draft_updated_at`,
@@ -446,6 +452,7 @@ export async function submitPeriod(actor: Actor, runId: string, input: SubmitInp
         where id = $1`,
       [run.id, JSON.stringify(next), stateHash, next.period, next.status],
     );
+    await recordContribution(c, run, actor.userId, input.period, 'commit', []);
     await audit({ organisationId: run.organisation_id, actorUserId: actor.userId, action: 'run.submit', entityType: 'sim_session', entityId: run.id, detail: { period: input.period, injected, status: next.status }, ip: meta.ip }, c);
     return { replayed: false, period: input.period };
   });
@@ -523,7 +530,7 @@ export async function debrief(actor: Actor, runId: string) {
   const counterfactuals = await q('select id, from_period, alternative, result, created_at from sim_counterfactuals where session_id = $1 order by created_at desc limit 10', [run.id]);
   // The run has ended: the full configuration and state are revealed deliberately.
   // An official mark appears only once an administrator has released the assignment's marks.
-  const officialMark = isParticipant(access) ? await releasedMark(run.id, run.assignment_id) : null;
+  const officialMark = isParticipant(access) ? await releasedMark(run.id, run.assignment_id, actor.userId) : null;
   return { run: summary(run), access, meta: version.meta, config: version.config, state: run.state, register, counterfactuals, officialMark, ...result };
 }
 

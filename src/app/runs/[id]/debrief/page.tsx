@@ -53,6 +53,17 @@ export default async function DebriefPage({ params }: { params: Promise<{ id: st
   return (
     <>
       {data.officialMark ? <OfficialMark mark={data.officialMark} /> : null}
+      {data.access === 'team' ? (
+        <div className="wrap" style={{ paddingTop: 24 }}>
+          <section className="panel row-between" aria-labelledby="refl-link-h">
+            <div className="stack" style={{ gap: 4 }}>
+              <h2 id="refl-link-h" style={{ fontSize: 18, margin: 0 }}>Your contribution</h2>
+              <p className="small" style={{ margin: 0 }}>See what Praxis recorded about your part in the team&rsquo;s decisions, and write your individual reflection for your markers.</p>
+            </div>
+            <Link className="btn" href={`/runs/${id}/reflection`}>Open your contribution</Link>
+          </section>
+        </div>
+      ) : null}
       {exam ? (
         <div className="wrap" style={{ paddingTop: 24 }}>
           <section className="panel row-between" aria-labelledby="exam-link-h">
@@ -74,7 +85,7 @@ type Breakdown = {
   criteria: { id: string; title: string; description: string; weight: number; score: number; level: string | null; outcomes: string[] }[];
   outcomes: { code: string; text: string; score: number; level: string | null }[];
 };
-function OfficialMark({ mark }: { mark: { mark: number; feedback: string | null; releasedAt: string; breakdown?: Breakdown | null } }) {
+function OfficialMark({ mark }: { mark: { mark: number; feedback: string | null; releasedAt: string; breakdown?: Breakdown | null; team?: { mark: number; feedback: string | null } | null } }) {
   return (
     <div className="wrap" style={{ paddingTop: 24 }}>
       <section className="panel stack" aria-labelledby="official-mark-h">
@@ -87,11 +98,16 @@ function OfficialMark({ mark }: { mark: { mark: number; feedback: string | null;
         <p style={{ fontSize: 32, fontWeight: 700, margin: 0 }}>
           {mark.mark} <span className="small muted">/ 100</span>
         </p>
+        {mark.team ? (
+          <p className="small" style={{ margin: 0 }}>
+            <span className="muted">Your individual mark. Your team&rsquo;s agreed mark:</span> {mark.team.mark} / 100
+          </p>
+        ) : null}
         {mark.feedback ? <p className="measure" style={{ whiteSpace: 'pre-wrap' }}>{mark.feedback}</p> : null}
         {mark.breakdown ? (
           <div className="grid-2" style={{ alignItems: 'start', gap: 24 }}>
             <table className="rb-table small">
-              <caption className="small" style={{ textAlign: 'left', fontWeight: 600 }}>By criterion</caption>
+              <caption className="small" style={{ textAlign: 'left', fontWeight: 600 }}>{mark.team ? 'Team mark by criterion' : 'By criterion'}</caption>
               <thead>
                 <tr>
                   <th scope="col">Criterion</th>
@@ -112,7 +128,7 @@ function OfficialMark({ mark }: { mark: { mark: number; feedback: string | null;
               </tbody>
             </table>
             <table className="rb-table small">
-              <caption className="small" style={{ textAlign: 'left', fontWeight: 600 }}>By learning outcome</caption>
+              <caption className="small" style={{ textAlign: 'left', fontWeight: 600 }}>{mark.team ? 'Team mark by learning outcome' : 'By learning outcome'}</caption>
               <thead>
                 <tr>
                   <th scope="col">Outcome</th>

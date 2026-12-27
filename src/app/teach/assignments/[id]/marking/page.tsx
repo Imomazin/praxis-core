@@ -2,7 +2,8 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { pageActor, load } from '@/server/pages';
 import { markingSheet } from '@/server/marking';
-import { MarkingPolicyForm, MarkRowForm, ReleaseMarks, RubricPanel, type MarkingRow } from '@/components/Marking';
+import { IndividualMarkForm, MarkingPolicyForm, MarkRowForm, ReleaseMarks, RubricPanel, type MarkingRow, type MemberRow } from '@/components/Marking';
+import { ContributionTable } from '@/components/Reflection';
 import { dateTime } from '@/lib/format';
 
 export const dynamic = 'force-dynamic';
@@ -34,7 +35,7 @@ export default async function MarkingPage({ params }: { params: Promise<{ id: st
       <section className="section-tight grid-2" style={{ alignItems: 'start' }}>
         <div className="panel stack">
           <h2 style={{ fontSize: 18 }}>Policy</h2>
-          <MarkingPolicyForm assignmentId={s.assignment.id} policy={s.assignment.policy} locked={s.policyLocked} />
+          <MarkingPolicyForm assignmentId={s.assignment.id} policy={s.assignment.policy} locked={s.policyLocked} teamAssignment={s.assignment.mode === 'team' || s.assignment.mode === 'market'} />
           {s.policyLocked ? <p className="tiny muted">Only administrators may change the policy, before the first mark is recorded.</p> : null}
         </div>
         <div className="panel stack" aria-live="polite">
@@ -44,12 +45,14 @@ export default async function MarkingPage({ params }: { params: Promise<{ id: st
           ) : (
             <>
               <p className="small">
-                {s.ready} of {s.total} run{s.total === 1 ? '' : 's'} have an agreed mark.
+                {s.assignment.policy.individualMarks
+                  ? `${s.ready} of ${s.total} run${s.total === 1 ? ' is' : 's are'} ready: an agreed team mark and an individual mark for every member.`
+                  : `${s.ready} of ${s.total} run${s.total === 1 ? '' : 's'} have an agreed mark.`}
               </p>
               {s.canRelease ? (
                 <ReleaseMarks assignmentId={s.assignment.id} ready={s.ready} total={s.total} />
               ) : (
-                <p className="tiny muted">{s.isApprover ? 'Release opens when every run has an agreed mark.' : 'An organisation administrator releases marks once every run has an agreed mark.'}</p>
+                <p className="tiny muted">{s.isApprover ? (s.assignment.policy.individualMarks ? 'Release opens when every run is ready.' : 'Release opens when every run has an agreed mark.') : 'An organisation administrator releases marks once every run has an agreed mark.'}</p>
               )}
             </>
           )}
@@ -120,6 +123,16 @@ export default async function MarkingPage({ params }: { params: Promise<{ id: st
                     ) : null}
                   </p>
                   {s.assignment.policy.exam ? <ExamEvidence exams={(r as MarkingRow).exams ?? []} finished={r.finished} /> : null}
+                  {r.team ? (
+                    <TeamEvidence
+                      members={r.members as MemberRow[]}
+                      individual={Boolean(s.assignment.policy.individualMarks) && r.finished}
+                      assignmentId={s.assignment.id}
+                      sessionId={r.sessionId}
+                      teamMark={r.agreed?.mark ?? null}
+                      released={released}
+                    />
+                  ) : null}
                 </div>
                 <MarkRowForm key={r.sessionId} assignmentId={s.assignment.id} row={r as MarkingRow} released={released} secondMarking={s.assignment.policy.secondMarking} threshold={s.assignment.policy.threshold} rubric={s.rubric} />
               </li>
@@ -156,6 +169,43 @@ function ExamEvidence({ exams, finished }: { exams: NonNullable<MarkingRow['exam
                   ))}
                 </div>
               ) : null}
+            </details>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function TeamEvidence({ members, individual, assignmentId, sessionId, teamMark, released }: { members: MemberRow[]; individual: boolean; assignmentId: string; sessionId: string; teamMark: number | null; released: boolean }) {
+  return (
+    <div className="stack" style={{ gap: 6 }}>
+      <p className="small muted" style={{ margin: 0 }}>Contribution evidence (an activity record, not a measure of quality)</p>
+      <ul className="list-plain stack" style={{ gap: 6, margin: 0 }}>
+        {members.map((m) => (
+          <li key={m.userId ?? m.name}>
+            <details>
+              <summary className="small">
+                {m.name}
+                {m.role ? ` (${m.role})` : ''}: {m.quarters.filter((q) => q.sections.length).length} quarter{m.quarters.filter((q) => q.sections.length).length === 1 ? '' : 's'} with changes · {m.quarters.filter((q) => q.committed).length} committed · reflection {m.reflection ? 'submitted' : 'not submitted'}
+                {individual ? ` · individual ${m.individual ? m.individual.mark : '—'}` : ''}
+              </summary>
+              <div className="stack" style={{ gap: 10, paddingTop: 8 }}>
+                <ContributionTable quarters={m.quarters} caption={`Recorded changes by ${m.name}, by quarter`} />
+                {m.reflection ? (
+                  <div className="stack" style={{ gap: 4 }}>
+                    <p className="tiny muted" style={{ margin: 0 }}>Contribution, in their words</p>
+                    <p className="small" style={{ whiteSpace: 'pre-wrap', margin: 0 }}>{m.reflection.contribution}</p>
+                    {m.reflection.learning ? (
+                      <>
+                        <p className="tiny muted" style={{ margin: 0 }}>Learning</p>
+                        <p className="small" style={{ whiteSpace: 'pre-wrap', margin: 0 }}>{m.reflection.learning}</p>
+                      </>
+                    ) : null}
+                  </div>
+                ) : null}
+                {individual ? <IndividualMarkForm assignmentId={assignmentId} sessionId={sessionId} member={m} teamMark={teamMark} released={released} /> : null}
+              </div>
             </details>
           </li>
         ))}

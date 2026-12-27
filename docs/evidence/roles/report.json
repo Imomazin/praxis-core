@@ -1,26 +1,26 @@
 {
   "base": "http://localhost:3101",
-  "startedAt": "2026-12-27T17:08:00.265Z",
+  "startedAt": "2026-12-27T17:56:50.013Z",
   "steps": [
     {
       "name": "facilitator creates a team assignment and assigns executive roles",
       "ok": true,
-      "ms": 7525
+      "ms": 7785
     },
     {
       "name": "finance director: boardroom and other areas are read only; no commit button",
       "ok": true,
-      "ms": 3134
+      "ms": 3142
     },
     {
       "name": "chief executive sees the dividend arrive, chooses the posture and commits",
       "ok": true,
-      "ms": 2907
+      "ms": 2775
     },
     {
       "name": "finance director's page shows the results without a reload",
       "ok": true,
-      "ms": 1704
+      "ms": 1731
     }
   ],
   "axe": [
@@ -43,5 +43,5 @@
   ],
   "consoleErrors": [],
   "failures": [],
-  "finishedAt": "2026-12-27T17:08:15.677Z"
+  "finishedAt": "2026-12-27T17:57:05.582Z"
 }

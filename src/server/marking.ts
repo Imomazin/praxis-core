@@ -21,6 +21,7 @@ import { badRequest, conflict, notFound } from './errors';
 import { audit } from './audit';
 import { hasOrgRole, type Actor } from './auth';
 import { examEvidence } from './exams';
+import { teamEvidence } from './portfolio';
 import { levelFor, outcomeAttainment, scoresProblem, weightedMark, type CriterionScores, type Rubric } from '@/lib/rubric';
 
 export interface MarkingPolicy {
@@ -28,6 +29,8 @@ export interface MarkingPolicy {
   threshold: number;
   /** Individual board examination on each participant's results (G-08). Absent means off. */
   exam?: boolean;
+  /** Individual marks for each member of a team run, set against the team's agreed mark (G-10). Team assignments only. */
+  individualMarks?: boolean;
 }
 export type MarkStage = 'first' | 'second' | 'agreed';
 
@@ -52,6 +55,8 @@ interface MarkRow {
   note: string | null;
   suggested: string | null;
   criteria: CriterionScores | null;
+  individual: boolean;
+  member_id: string | null;
   created_at: string;
 }
 
@@ -95,10 +100,10 @@ function viewMarks(rows: MarkRow[], policy: MarkingPolicy, viewerId: string | nu
 }
 
 export async function markingSheet(actor: Actor, assignmentId: string) {
-  const { a, runs, marks, exams } = await tx(async (c) => {
+  const { a, runs, marks, exams, teams } = await tx(async (c) => {
     const a = await assignmentFor(actor, assignmentId, c);
-    const runs = await q<{ id: string; status: string; current_period: number; total_periods: number; participant: string; suggested: string | null }>(
-    `select s.id, s.status, s.current_period, s.total_periods,
+    const runs = await q<{ id: string; team_id: string | null; status: string; current_period: number; total_periods: number; participant: string; suggested: string | null }>(
+    `select s.id, s.team_id, s.status, s.current_period, s.total_periods,
             coalesce(t.name, u.full_name, 'Participant') as participant,
             (select (x.result->>'weightedScore') from sim_assessments x where x.session_id = s.id order by x.created_at desc limit 1) as suggested
        from sim_sessions s left join teams t on t.id = s.team_id left join users u on u.id = s.owner_user_id
@@ -106,12 +111,13 @@ export async function markingSheet(actor: Actor, assignmentId: string) {
     [a.id], c,
   );
     const marks = await q<MarkRow>(
-      `select m.id, m.session_id, m.stage, m.marker_id, u.full_name as marker_name, m.mark, m.feedback, m.note, m.suggested, m.criteria, m.created_at::text
+      `select m.id, m.session_id, m.stage, m.marker_id, u.full_name as marker_name, m.mark, m.feedback, m.note, m.suggested, m.criteria, m.individual, m.member_id, m.created_at::text
        from assessment_marks m left join users u on u.id = m.marker_id where m.assignment_id = $1`,
       [a.id], c,
     );
     const exams = a.marking.exam ? await examEvidence(a.id, c) : [];
-    return { a, runs, marks, exams };
+    const teams = await teamEvidence(runs.filter((r) => r.team_id).map((r) => r.id), c);
+    return { a, runs, marks, exams, teams };
   });
   // Finished runs should have suggested scores even if learners have never opened their debrief.
   // Bound work per request; the next refresh handles remaining uncached runs.
@@ -131,7 +137,13 @@ export async function markingSheet(actor: Actor, assignmentId: string) {
     }
   }
   const rows = runs.map((r) => {
-    const v = viewMarks(marks.filter((m) => m.session_id === r.id), a.marking, actor.userId);
+    const own = marks.filter((m) => m.session_id === r.id);
+    const v = viewMarks(own.filter((m) => !m.individual), a.marking, actor.userId);
+    const latestFor = (uid: string | null) => own.filter((m) => m.individual && m.member_id === uid && uid !== null).sort((x, y) => x.created_at.localeCompare(y.created_at)).at(-1) ?? null;
+    const members = (teams.get(r.id) ?? []).map((e) => {
+      const im = latestFor(e.userId);
+      return { ...e, individual: im ? { mark: Number(im.mark), by: im.marker_name ?? 'Former marker', feedback: im.feedback, note: im.note, at: im.created_at } : null };
+    });
     const { firstMarkerId, ...visible } = v;
     return {
       sessionId: r.id,
@@ -142,9 +154,14 @@ export async function markingSheet(actor: Actor, assignmentId: string) {
       ...visible,
       canSecondMark: a.marking.secondMarking && firstMarkerId !== actor.userId,
       exams: exams.filter((e) => e.sessionId === r.id),
+      team: Boolean(r.team_id),
+      members,
+      individualsDone: members.filter((m) => m.individual).length,
     };
   });
-  const ready = rows.filter((r) => r.agreed).length;
+  const indiv = Boolean(a.marking.individualMarks);
+  // Under individual marks, a team run is ready when it has an agreed team mark and every member has an individual mark.
+  const ready = rows.filter((r) => r.agreed && (!indiv || !r.team || r.individualsDone === r.members.length)).length;
   // Assurance of learning: attainment per learning outcome across agreed rubric marks.
   const agreedScores = rows.map((r) => r.agreed?.criteria).filter((c): c is CriterionScores => Boolean(c));
   const outcomes = a.rubric && agreedScores.length
@@ -158,7 +175,7 @@ export async function markingSheet(actor: Actor, assignmentId: string) {
   return {
     rubric: a.rubric,
     outcomes,
-    assignment: { id: a.id, cohortId: a.cohort_id, title: a.title, policy: a.marking, releasedAt: a.marks_released_at ? new Date(a.marks_released_at).toISOString() : null },
+    assignment: { id: a.id, cohortId: a.cohort_id, title: a.title, mode: a.mode, policy: a.marking, releasedAt: a.marks_released_at ? new Date(a.marks_released_at).toISOString() : null },
     rows,
     ready,
     total: rows.length,
@@ -174,8 +191,9 @@ export async function setMarkingPolicy(actor: Actor, assignmentId: string, input
     if (!isApprover(actor, a.organisation_id)) throw notFound('Assignment not found.');
     if (a.marks_released_at) throw conflict('Marks for this assignment have been released; the policy can no longer change.');
     if (await one('select 1 from assessment_marks where assignment_id = $1 limit 1', [a.id], c)) throw conflict('Marking policy is locked after the first mark is recorded.');
+    if (input.individualMarks && a.mode !== 'team' && a.mode !== 'market') throw badRequest('Individual marks within teams apply to team assignments only.');
     if (a.marking.exam && !input.exam && (await one('select 1 from exam_attempts where assignment_id = $1 limit 1', [a.id], c))) throw conflict('Participants have already opened the board examination, so it cannot be switched off.');
-    await c.query('update assignments set marking = $2 where id = $1', [a.id, JSON.stringify({ ...input, exam: Boolean(input.exam) })]);
+    await c.query('update assignments set marking = $2 where id = $1', [a.id, JSON.stringify({ ...input, exam: Boolean(input.exam), individualMarks: Boolean(input.individualMarks) })]);
     await audit({ organisationId: a.organisation_id, actorUserId: actor.userId, action: 'marking.policy', entityType: 'assignment', entityId: a.id, detail: { ...input } }, c);
     return { ok: true };
   });
@@ -194,20 +212,22 @@ export async function setRubric(actor: Actor, assignmentId: string, rubric: Rubr
   });
 }
 
-export async function recordMark(actor: Actor, assignmentId: string, input: { sessionId: string; stage: MarkStage; mark?: number; criteria?: CriterionScores; feedback?: string; note?: string }) {
+export async function recordMark(actor: Actor, assignmentId: string, input: { sessionId: string; stage: MarkStage; mark?: number; criteria?: CriterionScores; feedback?: string; note?: string; memberId?: string }) {
   return tx(async (c) => {
     const a = await assignmentFor(actor, assignmentId, c);
     // assignmentFor locks the assignment before reading release status or policy.
     if (a.marks_released_at) throw conflict('Marks for this assignment have been released and can no longer change.');
-    const run = await one<{ id: string; status: string }>('select id, status from sim_sessions where id = $1 and assignment_id = $2', [input.sessionId, a.id], c);
+    const run = await one<{ id: string; status: string; team_id: string | null }>('select id, status, team_id from sim_sessions where id = $1 and assignment_id = $2', [input.sessionId, a.id], c);
     if (!run) throw notFound('That run is not part of this assignment.');
     if (run.status === 'active') throw conflict('Runs are marked after they finish.');
-    const marks = await q<MarkRow>(
-      `select m.id, m.session_id, m.stage, m.marker_id, null as marker_name, m.mark, m.feedback, m.note, m.suggested, m.criteria, m.created_at::text
+    if (input.memberId) return recordIndividualMark(actor, a, run, input, c);
+    const all = await q<MarkRow>(
+      `select m.id, m.session_id, m.stage, m.marker_id, null as marker_name, m.mark, m.feedback, m.note, m.suggested, m.criteria, m.individual, m.member_id, m.created_at::text
          from assessment_marks m where m.session_id = $1`,
       [run.id],
       c,
     );
+    const marks = all.filter((m) => !m.individual);
     const v = viewMarks(marks, a.marking, null);
     const has = (s: MarkStage) => marks.some((m) => m.stage === s);
     if (input.stage === 'first' && has('first')) throw conflict('This run already has a first mark. Record any change as the agreed mark.');
@@ -248,6 +268,35 @@ export async function recordMark(actor: Actor, assignmentId: string, input: { se
   });
 }
 
+/**
+ * An individual member's mark within a team run (policy individualMarks). Agreed stage only, after the
+ * team's agreed mark; a mark that differs from the team's needs a rationale grounded in the evidence.
+ */
+async function recordIndividualMark(
+  actor: Actor,
+  a: AssignmentRow,
+  run: { id: string; team_id: string | null },
+  input: { stage: MarkStage; mark?: number; criteria?: CriterionScores; feedback?: string; note?: string; memberId?: string },
+  c: import('pg').PoolClient,
+) {
+  if (!a.marking.individualMarks) throw badRequest('This assignment does not use individual marks within teams.');
+  if (!run.team_id) throw badRequest('Individual marks apply to team runs.');
+  if (input.stage !== 'agreed') throw badRequest('Individual marks are recorded at the agreed stage, after the team mark.');
+  if (input.criteria) throw badRequest('Record an individual mark as a single number; the rubric applies to the team mark.');
+  if (typeof input.mark !== 'number') throw badRequest('Record a mark from 0 to 100.');
+  if (!(await one("select 1 from cohort_members where team_id = $1 and user_id = $2 and role = 'participant'", [run.team_id, input.memberId], c))) throw notFound('That person is not a member of this team.');
+  const team = await one<{ mark: string }>("select mark from assessment_marks where session_id = $1 and stage = 'agreed' and not individual order by created_at desc limit 1", [run.id], c);
+  if (!team) throw conflict('Record the team’s agreed mark before individual marks.');
+  if (input.mark !== Number(team.mark) && !input.note?.trim()) throw badRequest(`This differs from the team’s agreed mark of ${Number(team.mark)}. Record the rationale, citing the contribution evidence.`);
+  await c.query(
+    `insert into assessment_marks (organisation_id, assignment_id, session_id, stage, marker_id, mark, feedback, note, individual, member_id)
+     values ($1,$2,$3,'agreed',$4,$5,$6,$7,true,$8)`,
+    [a.organisation_id, a.id, run.id, actor.userId, input.mark, input.feedback?.trim() || null, input.note?.trim() || null, input.memberId],
+  );
+  await audit({ organisationId: a.organisation_id, actorUserId: actor.userId, action: 'mark.individual', entityType: 'sim_session', entityId: run.id, detail: { assignmentId: a.id } }, c);
+  return { ok: true, mark: input.mark };
+}
+
 /** The academic approval step: only an organisation administrator, only when every run has an agreed mark. */
 export async function releaseMarks(actor: Actor, assignmentId: string) {
   return tx(async (c) => {
@@ -255,14 +304,19 @@ export async function releaseMarks(actor: Actor, assignmentId: string) {
     if (!isApprover(actor, a.organisation_id)) throw notFound('Assignment not found.');
     // assignmentFor locks the assignment before reading release status.
     if (a.marks_released_at) throw conflict('These marks have already been released.');
-    const runs = await q<{ id: string; agreed: boolean }>(
-      "select s.id, exists(select 1 from assessment_marks m where m.session_id = s.id and m.stage = 'agreed') as agreed from sim_sessions s where s.assignment_id = $1",
+    const runs = await q<{ id: string; agreed: boolean; unmarked: number }>(
+      `select s.id, exists(select 1 from assessment_marks m where m.session_id = s.id and m.stage = 'agreed' and not m.individual) as agreed,
+              (select count(*)::int from cohort_members cm where s.team_id is not null and cm.team_id = s.team_id and cm.role = 'participant'
+                 and not exists (select 1 from assessment_marks m where m.session_id = s.id and m.individual and m.member_id = cm.user_id)) as unmarked
+         from sim_sessions s where s.assignment_id = $1`,
       [a.id],
       c,
     );
     if (!runs.length) throw conflict('There is nothing to release yet.');
     const missing = runs.filter((r) => !r.agreed).length;
     if (missing) throw conflict(`${missing} run${missing === 1 ? ' has' : 's have'} no agreed mark yet.`);
+    const people = a.marking.individualMarks ? runs.reduce((n, r) => n + r.unmarked, 0) : 0;
+    if (people) throw conflict(`${people} team member${people === 1 ? ' has' : 's have'} no individual mark yet.`);
     await c.query('update assignments set marks_released_at = now(), marks_released_by = $2 where id = $1', [a.id, actor.userId]);
     await audit({ organisationId: a.organisation_id, actorUserId: actor.userId, action: 'marks.release', entityType: 'assignment', entityId: a.id, detail: { runs: runs.length } }, c);
     return { released: runs.length };
@@ -270,12 +324,12 @@ export async function releaseMarks(actor: Actor, assignmentId: string) {
 }
 
 /** What a participant may see: the agreed mark and feedback, only after release. */
-export async function releasedMark(sessionId: string, assignmentId: string | null) {
+export async function releasedMark(sessionId: string, assignmentId: string | null, viewerId: string | null = null) {
   if (!assignmentId) return null;
-  const a = await one<{ marks_released_at: string | null; rubric: Rubric | null }>('select marks_released_at, rubric from assignments where id = $1', [assignmentId]);
+  const a = await one<{ marks_released_at: string | null; rubric: Rubric | null; marking: MarkingPolicy }>('select marks_released_at, rubric, marking from assignments where id = $1', [assignmentId]);
   if (!a?.marks_released_at) return null;
   const m = await one<{ mark: string; feedback: string | null; criteria: CriterionScores | null }>(
-    "select mark, feedback, criteria from assessment_marks where session_id = $1 and stage = 'agreed' order by created_at desc limit 1",
+    "select mark, feedback, criteria from assessment_marks where session_id = $1 and stage = 'agreed' and not individual order by created_at desc limit 1",
     [sessionId],
   );
   if (!m) return null;
@@ -288,5 +342,11 @@ export async function releasedMark(sessionId: string, assignmentId: string | nul
         outcomes: outcomeAttainment(r, m.criteria).map((x) => ({ code: x.outcome.code, text: x.outcome.text, score: x.score, level: levelFor(r, x.score)?.label ?? null })),
       }
     : null;
-  return { mark: Number(m.mark), feedback: m.feedback, releasedAt: new Date(a.marks_released_at).toISOString(), breakdown };
+  // Under individual marks, a team member sees their own mark (and the team's); never another member's.
+  const mine = a.marking.individualMarks && viewerId
+    ? await one<{ mark: string; feedback: string | null }>("select mark, feedback from assessment_marks where session_id = $1 and individual and member_id = $2 order by created_at desc limit 1", [sessionId, viewerId])
+    : null;
+  const base = { releasedAt: new Date(a.marks_released_at).toISOString(), breakdown };
+  if (mine) return { ...base, mark: Number(mine.mark), feedback: mine.feedback ?? m.feedback, team: { mark: Number(m.mark), feedback: m.feedback } };
+  return { ...base, mark: Number(m.mark), feedback: m.feedback, team: null };
 }

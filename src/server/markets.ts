@@ -15,6 +15,7 @@
  * its own (verifyRun) and the debrief benchmark meets the same rivals.
  */
 import 'server-only';
+import { recordContribution } from './contributions';
 import type pg from 'pg';
 import { one, q, tx } from './db';
 import { badRequest, conflict, notFound } from './errors';
@@ -134,6 +135,7 @@ export async function submitToMarket(actor: Actor, run: { id: string; market_id:
       [self.organisation_id, m.id, run.id, input.period, actor.userId, JSON.stringify(decisions ?? null), JSON.stringify(register), input.idempotencyKey, requestHash],
     );
     await c.query('update sim_sessions set draft = null, draft_register = null, row_version = row_version + 1, updated_at = now() where id = $1', [run.id]);
+    await recordContribution(c, { id: run.id, organisation_id: self.organisation_id, team_id: self.team_id }, actor.userId, input.period, 'commit', []);
     await audit({ organisationId: self.organisation_id, actorUserId: actor.userId, action: 'market.commit', entityType: 'sim_session', entityId: run.id, detail: { period: input.period }, ip: meta.ip }, c);
     const cleared = await clearIfReady(c, m, runs, actor.userId, false);
     return { replayed: false, period: input.period, cleared };

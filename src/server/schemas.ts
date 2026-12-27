@@ -63,7 +63,7 @@ export const injectionBody = z
   .object({ runId: z.string().uuid().optional(), assignmentId: z.string().uuid().optional(), eventId: z.string().max(80), note: z.string().max(500).optional() })
   .refine((v) => Boolean(v.runId) !== Boolean(v.assignmentId), 'Give either runId or assignmentId.');
 
-export const markingPolicyBody = z.object({ secondMarking: z.boolean(), threshold: z.number().min(0).max(100), exam: z.boolean().optional() });
+export const markingPolicyBody = z.object({ secondMarking: z.boolean(), threshold: z.number().min(0).max(100), exam: z.boolean().optional(), individualMarks: z.boolean().optional() });
 /** Exam answers: question id to a number, a numeric string, an option id or written text. Validated against the paper on the server. */
 export const examAnswersBody = z.object({ answers: z.record(z.string().max(40), z.union([z.string().max(4000), z.number()])) });
 export const markBody = z.object({
@@ -73,7 +73,10 @@ export const markBody = z.object({
   mark: z.number().min(0).max(100).refine((v) => Math.round(v * 10) === v * 10, 'Use at most one decimal place.').optional(),
   /** Criterion scores when the assignment has a rubric; the server computes the mark from them. */
   criteria: criterionScoresSchema.optional(),
+  /** A team member's individual mark (agreed stage, policy individualMarks). */
+  memberId: z.string().uuid().optional(),
   feedback: z.string().max(4000).optional(),
   note: z.string().max(4000).optional(),
 });
 export const rubricBody = z.object({ rubric: rubricSchema.nullable() });
+export const reflectionBody = z.object({ contribution: z.string().max(6000), learning: z.string().max(6000) });

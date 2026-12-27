@@ -10,6 +10,14 @@ import { api } from '@/workspace/api';
 import { capstoneRubricTemplate, levelFor, rubricSchema, weightedMark, type CriterionScores, type Rubric } from '@/lib/rubric';
 
 type Shown = { mark: number; by: string; yours: boolean; note: string | null; at: string; criteria?: CriterionScores | null } | { hidden: true; yours: false } | null;
+export interface MemberRow {
+  userId: string | null;
+  name: string;
+  role: string | null;
+  quarters: { period: number; sections: string[]; saves: number; committed: boolean }[];
+  reflection: { contribution: string; learning: string; submittedAt: string | null } | null;
+  individual: { mark: number; by: string; feedback: string | null; note: string | null; at: string } | null;
+}
 export interface MarkingRow {
   sessionId: string;
   participant: string;
@@ -23,6 +31,8 @@ export interface MarkingRow {
   needsRationale: boolean;
   stage: 'awaiting-first' | 'awaiting-second' | 'awaiting-agreement' | 'agreed';
   canSecondMark: boolean;
+  team?: boolean;
+  members?: MemberRow[];
   exams?: { participant: string; submittedAt: string | null; objectiveScore: number | null; written: { id: string; prompt: string; answer: string | null }[] }[];
 }
 
@@ -50,9 +60,10 @@ function useAction() {
   return { busy, run, note };
 }
 
-export function MarkingPolicyForm({ assignmentId, policy, locked }: { assignmentId: string; policy: { secondMarking: boolean; threshold: number; exam?: boolean }; locked: boolean }) {
+export function MarkingPolicyForm({ assignmentId, policy, locked, teamAssignment = false }: { assignmentId: string; policy: { secondMarking: boolean; threshold: number; exam?: boolean; individualMarks?: boolean }; locked: boolean; teamAssignment?: boolean }) {
   const [second, setSecond] = useState(policy.secondMarking);
   const [exam, setExam] = useState(Boolean(policy.exam));
+  const [individual, setIndividual] = useState(Boolean(policy.individualMarks));
   const [threshold, setThreshold] = useState(String(policy.threshold));
   const { busy, run, note } = useAction();
   return (
@@ -61,7 +72,7 @@ export function MarkingPolicyForm({ assignmentId, policy, locked }: { assignment
       onSubmit={(e) => {
         e.preventDefault();
         run(async () => {
-          await api(`/api/assignments/${assignmentId}/marking`, { method: 'PUT', json: { secondMarking: second, threshold: Number(threshold), exam } });
+          await api(`/api/assignments/${assignmentId}/marking`, { method: 'PUT', json: { secondMarking: second, threshold: Number(threshold), exam, ...(teamAssignment ? { individualMarks: individual } : {}) } });
           return 'Marking policy saved.';
         });
       }}
@@ -76,6 +87,12 @@ export function MarkingPolicyForm({ assignmentId, policy, locked }: { assignment
           <input type="checkbox" checked={exam} onChange={(e) => setExam(e.target.checked)} />
           <span>Individual board examination: once the run ends, each participant answers their own paper on the run&rsquo;s results (six questions computed from their accounts, two written board-defence questions)</span>
         </label>
+        {teamAssignment ? (
+          <label className="check" style={{ alignItems: 'flex-start' }}>
+            <input type="checkbox" checked={individual} onChange={(e) => setIndividual(e.target.checked)} />
+            <span>Individual marks within teams: after the team&rsquo;s agreed mark, each member receives their own mark, set against the contribution record and their reflection. A mark that differs from the team&rsquo;s needs a rationale.</span>
+          </label>
+        ) : null}
         <div className="field" style={{ maxWidth: 320 }}>
           <label htmlFor="mk-threshold">Moderation threshold (marks)</label>
           <input id="mk-threshold" className="input num" type="number" min={0} max={100} step={0.5} value={threshold} onChange={(e) => setThreshold(e.target.value)} />
@@ -200,7 +217,7 @@ export function MarkRowForm({ assignmentId, row, released, secondMarking, thresh
             </div>
             <div>
               <button type="submit" className="btn btn-sm">
-                Record {label.toLowerCase()}
+                {label.startsWith('Revise') ? label : `Record ${label.toLowerCase()}`}
               </button>
             </div>
           </fieldset>
@@ -499,6 +516,66 @@ export function RubricView({ rubric }: { rubric: Rubric }) {
         </tbody>
       </table>
       <p className="tiny muted" style={{ margin: 0 }}>Levels: {[...rubric.levels].sort((a, b) => a.min - b.min).map((l) => `${l.label} ${l.min}–${l.max}`).join(' · ')}</p>
+    </div>
+  );
+}
+
+/** One team member's individual mark, set against the team's agreed mark (server enforces the rules). */
+export function IndividualMarkForm({ assignmentId, sessionId, member, teamMark, released }: { assignmentId: string; sessionId: string; member: MemberRow; teamMark: number | null; released: boolean }) {
+  const [mark, setMark] = useState(member.individual ? String(member.individual.mark) : teamMark !== null ? String(teamMark) : '');
+  const [feedback, setFeedback] = useState(member.individual?.feedback ?? '');
+  const [noteText, setNoteText] = useState('');
+  const { busy, run, note } = useAction();
+  // The team mark may arrive after this form mounts (router refresh): default to it until a mark is recorded.
+  useEffect(() => {
+    if (!member.individual && teamMark !== null) setMark(String(teamMark));
+  }, [teamMark, member.individual]);
+  const uid = member.userId ?? 'gone';
+  const id = `${sessionId.slice(0, 8)}-${uid.slice(0, 8)}`;
+  const differs = teamMark !== null && mark.trim() !== '' && Number(mark) !== teamMark;
+  if (!member.userId) return null;
+  return (
+    <div className="stack" style={{ gap: 6 }}>
+      <p className="small" style={{ margin: 0 }}>
+        <span className="muted">Individual mark:</span> {member.individual ? `${member.individual.mark} · ${member.individual.by}` : '—'}
+      </p>
+      {released ? null : teamMark === null ? (
+        <p className="tiny muted" style={{ margin: 0 }}>Record the team&rsquo;s agreed mark first.</p>
+      ) : (
+        <form
+          className="stack"
+          style={{ gap: 6 }}
+          onSubmit={(e) => {
+            e.preventDefault();
+            run(async () => {
+              await api(`/api/assignments/${assignmentId}/marks`, { method: 'POST', json: { sessionId, stage: 'agreed', memberId: member.userId, mark: Number(mark), ...(feedback.trim() ? { feedback } : {}), ...(noteText.trim() ? { note: noteText } : {}) } });
+              setNoteText('');
+              return `Individual mark for ${member.name} recorded.`;
+            });
+          }}
+        >
+          <fieldset className="bare-fieldset stack" style={{ gap: 6 }} disabled={busy}>
+            <legend className="sr-only">Individual mark for {member.name}</legend>
+            <div className="field" style={{ maxWidth: 200 }}>
+              <label htmlFor={`im-${id}`}>Individual mark for {member.name}</label>
+              <input id={`im-${id}`} className="input num" type="number" min={0} max={100} step={0.1} required value={mark} onChange={(e) => setMark(e.target.value)} />
+              <span className="hint">Team mark {teamMark}.</span>
+            </div>
+            <div className="field">
+              <label htmlFor={`if-${id}`}>Individual feedback (optional; replaces the team feedback for this member)</label>
+              <textarea id={`if-${id}`} className="input" rows={2} value={feedback} onChange={(e) => setFeedback(e.target.value)} />
+            </div>
+            <div className="field">
+              <label htmlFor={`in-${id}`}>{differs ? 'Rationale, citing the contribution evidence (required)' : 'Rationale (internal)'}</label>
+              <textarea id={`in-${id}`} className="input" rows={2} required={differs} value={noteText} onChange={(e) => setNoteText(e.target.value)} />
+            </div>
+            <div>
+              <button type="submit" className="btn btn-sm">{member.individual ? 'Revise individual mark' : 'Record individual mark'}</button>
+            </div>
+          </fieldset>
+        </form>
+      )}
+      {note}
     </div>
   );
 }

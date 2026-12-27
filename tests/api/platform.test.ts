@@ -423,6 +423,104 @@ describe.skipIf(!safe)('platform (database)', () => {
     });
   });
 
+  describe('contribution portfolio and individual marks within teams', () => {
+    it('records who changed what, freezes reflections, and releases each member only their own individual mark', async () => {
+      const portfolio = await import('@/server/portfolio');
+      const fac = await newUser('Lia');
+      const a = await newUser('Max');
+      const b = await newUser('Nia');
+      const inst = await cohorts.createInstitution(fac.actor, { name: 'Portfolio Institute' });
+      const facActor = inst.actor!;
+      const cohort = await cohorts.createCohort(facActor, { organisationId: inst.id, name: 'Portfolio cohort' });
+      const asg = await cohorts.createAssignment(facActor, cohort.id, { scenarioKey: 'core-kestrel', difficulty: 'intermediate', mode: 'team', seed: 33 });
+      const solo = await cohorts.createAssignment(facActor, cohort.id, { scenarioKey: 'core-kestrel', difficulty: 'intermediate', mode: 'individual', seed: 34 });
+      await expect(marking.setMarkingPolicy(facActor, solo.id, { secondMarking: false, threshold: 10, individualMarks: true })).rejects.toMatchObject({ status: 400 });
+      for (const u of [a, b]) await cohorts.joinCohort(u.actor, { joinCode: cohort.join_code });
+      const [team] = await cohorts.createTeams(facActor, cohort.id, { names: ['Team Portfolio'] });
+      const teamId = (team as { id: string }).id;
+      await cohorts.assignTeam(facActor, cohort.id, { userId: a.actor.userId, teamId, teamRole: 'chief-executive' });
+      await cohorts.assignTeam(facActor, cohort.id, { userId: b.actor.userId, teamId, teamRole: 'commercial' });
+      const aA = (await auth.loadActor(a.actor.userId))!;
+      const bA = (await auth.loadActor(b.actor.userId))!;
+      const run = await runs.createRun(aA, { assignmentId: asg.id });
+      // Policy before any mark: individual marks on.
+      await marking.setMarkingPolicy(facActor, asg.id, { secondMarking: false, threshold: 10, individualMarks: true });
+      // Quarter 1: the commercial director changes the commercial section twice; the chief executive commits.
+      let g = await runs.getRun(bA, run.id);
+      const d1 = JSON.parse(JSON.stringify(g.draft));
+      d1.commercial.channelInvestment += 5000;
+      await runs.saveDraft(bA, run.id, { decisions: d1, register: [], expectedRowVersion: g.run.rowVersion });
+      g = await runs.getRun(bA, run.id);
+      const d2 = JSON.parse(JSON.stringify(g.draft));
+      d2.commercial.channelInvestment += 5000;
+      await runs.saveDraft(bA, run.id, { decisions: d2, register: [], expectedRowVersion: g.run.rowVersion });
+      // A save that changes nothing is not recorded.
+      g = await runs.getRun(bA, run.id);
+      await runs.saveDraft(bA, run.id, { decisions: g.draft, register: [], expectedRowVersion: g.run.rowVersion });
+      // Reflections open only when the run has finished.
+      await expect(portfolio.saveReflection(aA, run.id, { contribution: 'x', learning: '' })).rejects.toMatchObject({ status: 409 });
+      for (let p = 1; ; p++) {
+        const gg = await runs.getRun(aA, run.id);
+        if (gg.run.status !== 'active') break;
+        await runs.submitPeriod(aA, run.id, { period: p, decisions: gg.draft, register: [], idempotencyKey: `pf-${p}` });
+      }
+      const mineB = await portfolio.getReflection(bA, run.id);
+      expect(mineB.quarters).toEqual([{ period: 1, sections: ['Commercial'], saves: 2, committed: false }]);
+      const mineA = await portfolio.getReflection(aA, run.id);
+      expect(mineA.quarters.every((x) => x.committed)).toBe(true);
+      expect(mineA.quarters.length).toBeGreaterThan(1);
+      // Facilitators read evidence through the marking sheet, not the participant endpoint.
+      await expect(portfolio.getReflection(facActor, run.id)).rejects.toMatchObject({ status: 404 });
+      await expect(portfolio.submitReflection(bA, run.id)).rejects.toMatchObject({ status: 400 });
+      await portfolio.saveReflection(bA, run.id, { contribution: 'I set prices and channel spend in Q1. REFL-NIA', learning: 'Test demand before spending.' });
+      await portfolio.saveReflection(aA, run.id, { contribution: 'Draft only, not submitted. REFL-MAX-DRAFT', learning: '' });
+      let sheet = await marking.markingSheet(facActor, asg.id);
+      let row = sheet.rows[0];
+      expect(row.team).toBe(true);
+      // Unsubmitted reflections are not shown to markers.
+      expect(JSON.stringify(sheet)).not.toContain('REFL-');
+      await portfolio.submitReflection(bA, run.id);
+      await expect(portfolio.saveReflection(bA, run.id, { contribution: 'changed', learning: '' })).rejects.toMatchObject({ status: 409 });
+      await expect(db.q("update sim_reflections set contribution = 'tampered' where submitted_at is not null")).rejects.toThrow(/immutable/);
+      sheet = await marking.markingSheet(facActor, asg.id);
+      row = sheet.rows[0];
+      const nia = row.members.find((m) => m.name.startsWith('Nia'))!;
+      expect(nia).toMatchObject({ role: 'Commercial director', quarters: [{ period: 1, sections: ['Commercial'], saves: 2, committed: false }], reflection: { contribution: expect.stringContaining('REFL-NIA') } });
+      expect(JSON.stringify(sheet)).not.toContain('REFL-MAX-DRAFT');
+      // Individual marks come after the team's agreed mark; a different mark needs a rationale.
+      const maxId = a.actor.userId;
+      const niaId = b.actor.userId;
+      await expect(marking.recordMark(facActor, asg.id, { sessionId: run.id, stage: 'agreed', mark: 60, memberId: maxId })).rejects.toMatchObject({ status: 409 });
+      await marking.recordMark(facActor, asg.id, { sessionId: run.id, stage: 'first', mark: 62 });
+      await marking.recordMark(facActor, asg.id, { sessionId: run.id, stage: 'agreed', mark: 62, feedback: 'TEAM-FEEDBACK' });
+      await expect(marking.recordMark(facActor, asg.id, { sessionId: run.id, stage: 'first', mark: 62, memberId: maxId })).rejects.toMatchObject({ status: 400 });
+      await expect(marking.recordMark(facActor, asg.id, { sessionId: run.id, stage: 'agreed', mark: 70, memberId: maxId })).rejects.toMatchObject({ status: 400 });
+      await expect(marking.recordMark(facActor, asg.id, { sessionId: run.id, stage: 'agreed', mark: 62, memberId: fac.actor.userId })).rejects.toMatchObject({ status: 404 });
+      await marking.recordMark(facActor, asg.id, { sessionId: run.id, stage: 'agreed', mark: 66, memberId: maxId, note: 'INTERNAL-IM: led commits and the board defence', feedback: 'MAX-FEEDBACK' });
+      // Not every member has an individual mark yet: release waits.
+      expect((await marking.markingSheet(facActor, asg.id)).canRelease).toBe(false);
+      await expect(marking.releaseMarks(facActor, asg.id)).rejects.toMatchObject({ status: 409 });
+      await marking.recordMark(facActor, asg.id, { sessionId: run.id, stage: 'agreed', mark: 62, memberId: niaId });
+      expect((await marking.markingSheet(facActor, asg.id)).canRelease).toBe(true);
+      await expect(db.q('update assessment_marks set member_id = $1 where individual', [niaId])).rejects.toThrow(/immutable/);
+      // Reflections close at release.
+      await marking.releaseMarks(facActor, asg.id);
+      await expect(portfolio.saveReflection(aA, run.id, { contribution: 'late', learning: '' })).rejects.toMatchObject({ status: 409 });
+      const ma = (await runs.debrief(aA, run.id)).officialMark!;
+      const mb = (await runs.debrief(bA, run.id)).officialMark!;
+      expect(ma).toMatchObject({ mark: 66, feedback: 'MAX-FEEDBACK', team: { mark: 62 } });
+      expect(mb).toMatchObject({ mark: 62, feedback: 'TEAM-FEEDBACK', team: { mark: 62 } });
+      // Each member sees only their own individual mark, and no internal rationale.
+      const shownB = JSON.stringify(await runs.debrief(bA, run.id));
+      expect(shownB).not.toContain('MAX-FEEDBACK');
+      expect(shownB).not.toContain('INTERNAL-IM');
+      expect(shownB).not.toMatch(/"mark":66/);
+      const audit = await db.q<{ action: string; detail: unknown }>("select action, detail from audit_log where organisation_id = $1 and action in ('mark.individual', 'reflection.submit')", [inst.id]);
+      expect(audit.filter((x) => x.action === 'mark.individual')).toHaveLength(2);
+      expect(JSON.stringify(audit)).not.toMatch(/"mark":|REFL/);
+    });
+  });
+
   describe('individual board examination', () => {
     it('gives each team member their own paper on the team results, keeps keys server-side until release and freezes submissions', async () => {
       const fac = await newUser('Ines');

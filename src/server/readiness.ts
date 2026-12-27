@@ -12,6 +12,7 @@ export const REQUIRED_MIGRATIONS = [
   '0005_assessment_moderation.sql',
   '0006_board_examinations.sql',
   '0007_marking_rubrics.sql',
+  '0008_contribution_portfolio.sql',
 ] as const;
 
 export type DatabaseStatus = 'connected' | 'not-configured' | 'unreachable';
